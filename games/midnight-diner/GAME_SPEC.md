@@ -1,5 +1,7 @@
 # MIDNIGHT DINER — Game Spec
 
+Guide: **HTML EII V16.4** (neo-retro production guide) — the preview URL is for play only,
+the artifact ships as a commit-pinned GitHub raw link with the file page as fallback
 Build: `0.1.0` (single `BUILD` constant in `src/10_core.js`; shown on the title screen)
 Stage: **3/5 — Procedural Assets & Game Feel** (playable slice, art pass in progress)
 Working base: `games/midnight-diner/index.html` (generated from `src/` by `tools/build.mjs`)

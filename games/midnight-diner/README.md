@@ -25,6 +25,15 @@ node tools/serve.mjs 8099     # no-cache, serves the game on every path
 Hold a station and release when the needle is inside the green band. Perfect
 timing pays more and keeps the streak alive. Three angry guests close the shift.
 
+## Getting the file
+`index.html` is the deliverable, committed on the working branch. Grab the bytes from
+GitHub (public repo) rather than a preview URL — the sandbox preview needs an injected
+`e2b-traffic-access-token` header and answers `403` when opened directly:
+
+- Download: `https://github.com/summerknights1989/ruflo/raw/<commit>/games/midnight-diner/index.html?download=1`
+- Fallback: the same path under `/blob/<commit>/...` and its **Download raw file** button
+- Play it in the browser instead: use the workspace Preview control, which carries the token
+
 ## Development
 
 The deliverable is generated from `src/`, which is split by concern:
