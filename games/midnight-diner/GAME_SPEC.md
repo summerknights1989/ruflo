@@ -1,0 +1,72 @@
+# MIDNIGHT DINER — Game Spec
+
+Build: `0.1.0` (single `BUILD` constant in `src/10_core.js`; shown on the title screen)
+Stage: **3/5 — Procedural Assets & Game Feel** (playable slice, art pass in progress)
+Working base: `games/midnight-diner/index.html` (generated from `src/` by `tools/build.mjs`)
+Status: playable prototype — one shift, endless guests, three stations, scoring, pause, game over.
+
+## Contract
+- Title: MIDNIGHT DINER (working title; not a trademark check)
+- Genre / hook: first-person counter rush — cook, plate and serve before patience runs out
+- Perspective: first-person, software 3D (no WebGL, no libraries)
+- Platform: desktop + touch, landscape-first, standalone single HTML file
+- Setting: 24h American diner at night, warm interior against cold street light
+
+## Core loop
+1. A guest walks in from the door and takes one of three counter spots.
+2. Their ticket shows 1–3 items: burger, fries, soda.
+3. Walk to a station, hold, release when the needle is inside the green band.
+4. Carry up to 4 items; stand in front of the guest and serve the full order.
+5. Every 4 served guests raises the level: shorter patience, tighter timing, bigger orders.
+6. Three angry guests close the shift.
+
+## Controls
+- Walk: `W A S D` / left-half drag (touch)
+- Look: mouse drag / right-half drag / arrow keys
+- Cook & serve: hold `Space` or `E` / HOLD button (bottom-right)
+- Pause: `Esc` or `P`; `M` mutes; `Enter` confirms menus
+- Dev knobs: `?dev=1&speed=&patience=&spawn=&zone=&level=&touch=1&mute=1`
+
+## Art direction
+- Neo-retro pixel 3D: 320×180 software framebuffer, nearest-neighbour upscale, hard edges
+- Palette `PAL` in `src/10_core.js`: cream / diner red / teal tile / chrome / warm amber
+- Procedural only: textures, characters, icons and type are drawn in code, no image files
+- Lighting: baked per-face key + point lights, warm interior, cool night windows, fog to 24 m
+- Depth cue: additive glow sprites for lamps, neon, steam and heat; vignette on the frame
+- Type: 5×7 bitmap font (`FONT`), all UI is drawn into the framebuffer, no webfonts
+
+## Screen regions (fixed owners)
+- Top strip: score (left), streak (centre), hearts + level (right)
+- Right column under the strip: COUNTER ticket stack (three spots, patience bars)
+- Bottom-left: tray (4 slots)
+- Bottom-centre: cooking meter (while holding) or context hint
+- Bottom-right: HOLD button (touch layouts only); free centre belongs to the world
+- Menus own the centre; the 3D scene stays visible behind them
+
+## Tuning tables
+- Stations: `STATIONS` (id, item, x/z) and `SLOTS` (three counter spots)
+- Action difficulty: duration `1.6 - 0.075*(level-1)`, band `0.135 - 0.009*(level-1)`
+- Patience: `(17 + 4*items) * max(0.5, 1 - 0.055*(level-1))`
+- Spawn interval: `max(2.4, 6.2 - 0.35*level)`, at most 3 guests
+- Pay: `items*14 + perfects*10 + patienceFrac*20`, × streak (max ×2.5), rounded to $5
+
+## Feature truth
+- Playable: movement, look, three stations, timing quality, tray, orders, serving, patience, scoring, streak, levels, pause, game over, best score (localStorage)
+- Playable: procedural audio — room tone, lounge loop, sizzle, dings, cash, angry buzz
+- Prototyped: steam/spark/coin particles, floating text, camera lean while cooking
+- Planned: shift timer and closing-time ending, combo bonuses shown in-world, guest variety barks, classic-vs-new art toggle
+
+## Layout
+- Framebuffer: 320x180 base, width adapts 232-448 to the window, letterboxed, nearest upscale
+- Landscape first; portrait still plays and the title says to rotate
+- Touch: left half = walk stick, right half = look drag, HOLD button bottom-right
+
+## Verification
+- `node tools/smoke.mjs` — 46 behaviour checks: world, render content, five screens, aisle
+  bounds, station focus/action/perfect/ruin/burn, tray limit, partial-order refusal,
+  serving, scoring, streak, patience, game over, spawning, level-up, a full order loop,
+  and a 16 ms render budget
+- `node tools/shots.mjs` — writes the PNG gallery in `.shots/` from the game's renderer
+- Measured here (Node VM, 320x180, 1378 quads): 3.5-5.1 ms per frame, no browser needed
+- Still unverified: real-browser frame pacing, touch feel on a phone, the audio mix
+- Deliverable size: 127 KB, one file, zero network requests

@@ -1,0 +1,54 @@
+# MIDNIGHT DINER
+
+A lightweight first-person 3D diner game: cook burgers, fry fries and pour sodas
+behind the counter, then serve the guests before their patience runs out.
+
+`index.html` is the whole game — one self-contained file, no libraries, no fonts,
+no image assets. Open it directly or serve the folder:
+
+```bash
+cd games/midnight-diner
+python3 -m http.server 8099
+# then open http://localhost:8099/
+```
+
+## Controls
+| Action | Desktop | Touch |
+| --- | --- | --- |
+| Walk | `W A S D` | drag the left half |
+| Look | mouse drag / arrow keys | drag the right half |
+| Cook / serve | hold `Space` or `E` | HOLD button |
+| Pause | `Esc` / `P` | pause button in the menu flow |
+| Mute | `M` | SOUND ON/OFF button |
+
+Hold a station and release when the needle is inside the green band. Perfect
+timing pays more and keeps the streak alive. Three angry guests close the shift.
+
+## Development
+
+The deliverable is generated from `src/`, which is split by concern:
+
+```
+src/00_head.html    page shell + canvas
+src/10_core.js      build id, math, palette, bitmap font, pixel helpers
+src/20_textures.js  procedural textures, icons, characters, sprite buffers
+src/30_render.js    software 3D rasteriser, lighting bake, sprites, HUD primitives
+src/40_scene.js     the diner: room, counter, stations, dining room, lights
+src/50_game.js      rules: stations, orders, guests, serving, scoring, effects
+src/60_ui.js        HUD, menus, input surface, procedural Web Audio
+src/70_boot.js      canvas sizing, event wiring, frame loop, test API
+```
+
+```bash
+node tools/build.mjs     # src/* -> index.html (the deliverable)
+node tools/smoke.mjs     # 46 behaviour checks, runs the real game in a Node VM
+node tools/render.mjs    # writes PNG frames of the game's renderer to .shots/
+```
+
+The renderer writes into a `Uint32Array` framebuffer, so the same code renders
+headlessly in Node — every screenshot check runs without a browser.
+
+Dev knobs: `?dev=1` (fps/quad counter), `&speed=`, `&patience=`, `&spawn=`,
+`&zone=`, `&level=`, `&touch=1`, `&mute=1`.
+
+See `GAME_SPEC.md` for the design contract, screen-region ownership and tuning tables.
