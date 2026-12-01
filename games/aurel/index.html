@@ -937,7 +937,8 @@
       clip-path: polygon(0 0, calc(100% - 6px) 0, 100% 6px, 100% 100%, 0 100%);
     }
     .dev-body {
-      display: flex; flex-direction: column; gap: 4px; padding: 6px; border: 2px solid transparent;
+      display: flex; flex-direction: column; gap: 4px; max-height: calc(100vh - 60px); overflow-y: auto; overscroll-behavior: contain;
+      padding: 6px; border: 2px solid transparent;
       background: repeating-linear-gradient(180deg, rgba(255, 211, 108, .035) 0 2px, transparent 2px 4px), linear-gradient(180deg, rgba(14, 24, 62, .92), rgba(8, 12, 34, .95)) padding-box, linear-gradient(135deg, #ffd36c, #7a5cf0 60%, #4f72f2) border-box;
       clip-path: polygon(0 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%);
     }
@@ -952,8 +953,9 @@
     .dev-row button { padding: 4px 2px; border: 1px solid #3a4d7a; background: #0e1830; color: #ffd36c; font-size: 9px; }
     .dev-row button:active, .dev-switch:active { transform: translateY(1px); }
     .dev-guns { display: grid; grid-template-columns: repeat(2, 1fr); gap: 3px; }
-    .dev-guns button { padding: 4px 2px; border: 1px solid var(--gun, #3a4d7a); background: #0b0f1e; color: var(--gun, #a9c0ff); font-size: 8px; letter-spacing: .06em; }
+    .dev-guns button { padding: 4px 2px; border: 1px solid var(--gun, #3a4d7a); background: #0b0f1e; color: var(--gun, #a9c0ff); font-size: 8px; letter-spacing: .06em; overflow-wrap: anywhere; }
     .dev-guns button.on { background: var(--gun); color: #0b0814; }
+    .dev-tier-label { grid-column: 1 / -1; padding: 3px 2px 1px; border-top: 1px solid rgba(127, 240, 224, .35); color: #7ff0e0; font-size: 7px; letter-spacing: .12em; }
     #tapStart {
       position: fixed;
       z-index: 12;
@@ -2032,6 +2034,7 @@
       <button id="devHeat" class="dev-switch" type="button" aria-pressed="false"><span>NO OVERHEAT</span><i></i></button>
       <button id="devOneHit" class="dev-switch" type="button" aria-pressed="false"><span>ONE-HIT ENEMIES</span><i></i></button>
       <div class="dev-row"><button id="devPowerDown" type="button">PWR -5</button><button id="devPower" type="button">PWR +5</button></div>
+      <div class="dev-row"><button id="devPowerOne" type="button">PWR 1</button><button id="devPowerMax" type="button">PWR 15</button></div>
       <div id="devGuns" class="dev-guns"></div>
       <b class="dev-head">TEST ROOM</b>
       <button id="devRoom" class="dev-wide" type="button">LOAD TEST ROOM</button>
@@ -2097,7 +2100,7 @@
       const L1 = 154;
       const L2 = 114;
       const FLOOR_NUMBER = 1;
-      const BUILD = 48;
+      const BUILD = 49;
       const POWER_MAX = 20; // 15 live levels + 5 stored; damage, range and looks cap at 15
       const POWER_LIVE = 15;
       const powerTier = power => Math.min(POWER_LIVE, power) >= 15 ? 3 : power >= 10 ? 2 : power >= 5 ? 1 : 0;
@@ -2316,8 +2319,8 @@
       const floorDifficulty = (deck, floor) => Math.round((.2 + (deck * FLOORS_PER_DECK + floor) * .1) * 100) / 100;
       const roomDifficulty = (deck, floor, room) => floorDifficulty(deck, floor) + room * .01;
       // Difficulty 20%..100% -> behaviour (Build 18 table: the pace pass is folded in). The curve runs
-      // from 6% to 86%, so a 20% room already plays warm and everything above 86% saturates; tier 2
-      // adds +.15 and specials +.25 to the input. Telegraphs never drop below a fair floor.
+      // from 6% to 86%, so a 20% room already plays warm and everything above 86% saturates. Species
+      // classes remap room difficulty into their own bands below; telegraphs never drop below a fair floor.
       function aggression(a) {
         const n = Math.max(0, Math.min(1.25, (a - .06) / .8));
         const lerp = (x, y) => x + (y - x) * Math.min(1, n);
@@ -2334,17 +2337,18 @@
           attackers: n < .25 ? 1 : n < .75 ? 2 : 3
         };
       }
-      // ---------- Guns. All share the heat model and are tuned to the same sustained damage per second
-      // (within 10%); the gimmick decides where each one shines. Only `ready` guns roll on the slot machine.
+      // ---------- Guns. Red is the neutral damage/range reference; every alternative is balanced by
+      // its whole package (spread, chains, homing, bounce, and lingering damage), not its largest hit.
+      // All share the same heat cap. Only `ready` guns roll on the slot machine.
       const WEAPONS = {
         red: { name: 'RED LASER', short: 'LASER', line: 'Fast precise bolts with long reach.', color: '#ef746f', light: '#ffb4a2', dark: '#9b2f45', ready: true },
-        heat: { name: 'HEAT GUN', short: 'HEAT', line: 'Hold to charge, release a long orange beam. Full charge pierces and knocks back.', color: '#ff8a2a', light: '#ffd08a', dark: '#a8461e', ready: true },
-        spark: { name: 'SPARK SHOTGUN', short: 'SPARK', line: 'Six sparks in a wide fan. Short reach, hits 20% harder.', color: '#ffe95a', light: '#fff7b0', dark: '#b89a1a', ready: true, dmgMul: 1.2, rangeMul: .6 },
-        arc: { name: 'ELECTRIC ARC', short: 'ARC', line: 'Short beam that locks on and chains to two more.', color: '#4aa8ff', light: '#bfe6ff', dark: '#1f4fa8', ready: true },
-        acid: { name: 'ACID NAPALM', short: 'ACID', line: 'Spread shot that leaves burning puddles. Short reach, hits 20% harder.', color: '#5fe36b', light: '#c8ffc0', dark: '#2a8a3a', ready: true, dmgMul: 1.2, rangeMul: .6 },
-        plasma: { name: 'HOMING PLASMA', short: 'PLASMA', line: 'Slow orbs that seek the nearest enemy. 20% weaker.', color: '#b07cff', light: '#e2ccff', dark: '#5a3aa8', ready: true, dmgMul: .8 },
-        rainbow: { name: 'RAINBOW STARS', short: 'STARS', line: 'Big rainbow stars that bounce once. 5% stronger.', color: '#ffffff', light: '#ffffff', dark: '#8a8aa8', secret: true, secretW: .008, ready: true, dmgMul: 1.05 },
-        void: { name: 'VOID GUN', short: 'VOID', line: 'An orb pulls enemies in, then collapses. Short reach, hits 20% harder.', color: '#d8d8e0', light: '#ffffff', dark: '#18181f', secret: true, ready: true, dmgMul: 1.2, rangeMul: .6 }
+        heat: { name: 'HEAT GUN', short: 'HEAT', line: 'Charge and release a long beam. Full charge pierces and knocks back.', color: '#ff8a2a', light: '#ffd08a', dark: '#a8461e', ready: true },
+        spark: { name: 'SPARK SHOTGUN', short: 'SPARK', line: 'Six-pellet spread; up to four can hit one target. Short reach.', color: '#ffe95a', light: '#fff7b0', dark: '#b89a1a', ready: true, dmgMul: 1.05, rangeMul: .6 },
+        arc: { name: 'ELECTRIC ARC', short: 'ARC', line: 'Locks on at medium reach and chains at reduced strength.', color: '#4aa8ff', light: '#bfe6ff', dark: '#1f4fa8', ready: true, rangeMul: .8 },
+        acid: { name: 'ACID NAPALM', short: 'ACID', line: 'Three acid globs leave damaging puddles. Short reach.', color: '#5fe36b', light: '#c8ffc0', dark: '#2a8a3a', ready: true, dmgMul: .9, rangeMul: .65 },
+        plasma: { name: 'HOMING PLASMA', short: 'PLASMA', line: 'A slow homing orb with reliable aim and lower damage per hit.', color: '#b07cff', light: '#e2ccff', dark: '#5a3aa8', ready: true, dmgMul: .8, rangeMul: .9 },
+        rainbow: { name: 'RAINBOW STARS', short: 'STARS', line: 'Fast stars ricochet once or twice; lighter damage per hit.', color: '#ffffff', light: '#ffffff', dark: '#8a8aa8', secret: true, secretW: .008, ready: true, dmgMul: .8, interval: .18, projectileSpeed: 520 },
+        void: { name: 'VOID GUN', short: 'VOID', line: 'A short-reach orb gathers enemies before an area collapse.', color: '#d8d8e0', light: '#ffffff', dark: '#18181f', secret: true, ready: true, rangeMul: .6 }
       };
       // Reel items that are not guns. The held gun pays out as +1 PWR too.
       const SLOT_ITEMS = {
@@ -2453,55 +2457,62 @@
         if (x < end - 100) list.push(...buildChain(rand, ROOM_TYPES.gauntlet, x, end));
         return list.filter(s => s.x + s.w <= end);
       }
-      // ---------- Enemy roster. Tier 1: Robot, Black Slime, Flying Sentry, Ceiling Slime. Tier 2: Infected
-      // Robot (bursts into a slime), Infected Sentry (spits tar, drops a slime), Big Slime (splits in two).
-      // Specials: Warden (front armour: hit it from behind, or with the Arc/Plasma/Void) and Hunter Slime
-      // (leaper). HP is fixed by tier; tier 2 runs +15% aggression and specials +25%.
-      const TIER2_HP = 170;
-      const SPECIAL_HP = 240;
+      // ---------- Enemy roster and Red-Laser hit-count ladder.
+      // T1 Basic: Robot, Black Slime, Flying Sentry. T2 Moderate: Ceiling Slime, Infected Robot,
+      // Infected Sentry. T3 Hard: Big Slime, Warden, Hunter Slime. T4 Specials are their elite variants;
+      // T5 contains the three bosses. The elite variants reuse proven models/behaviours, not new hitboxes.
+      // Tier 1 follows Red's 12 hits at PWR 1 / 6 at PWR 15; later tiers scale from that baseline.
+      // Aggression uses the existing class bands: Basic .20-.45, Moderate .40-.65, Hard .60-.80,
+      // Specials .85-1.00, with the three bosses fixed at .85, .95, and 1.00.
+      const TIER2_HP = 180;
+      const TIER3_HP = 240;
+      const TIER4_WARDEN_HP = 360;
+      const TIER4_HUNTER_HP = 300;
       const CEIL_Y = 37;
       const SPECIES = {
         robot: { kind: 'walker', tier: 1, hp: TIER1_HP, w: 34, h: 39, name: 'ROBOT', scale: 1.3 },
         slime: { kind: 'slime', tier: 1, hp: TIER1_HP, w: 26, h: 18, name: 'BLACK SLIME' },
         sentry: { kind: 'sentry', tier: 1, hp: TIER1_HP, w: 34, h: 21, name: 'FLYING SENTRY', air: true, scale: 1.3 },
-        ceiling: { kind: 'ceiling', tier: 1, hp: TIER1_HP, w: 24, h: 16, name: 'CEILING SLIME', ceiling: true },
+        ceiling: { kind: 'ceiling', tier: 2, hp: TIER2_HP, w: 24, h: 16, name: 'CEILING SLIME', ceiling: true },
         infected: { kind: 'walker', tier: 2, hp: TIER2_HP, w: 34, h: 39, name: 'INFECTED ROBOT', infected: true, scale: 1.3 },
         infectedSentry: { kind: 'sentry', tier: 2, hp: TIER2_HP, w: 34, h: 21, name: 'INFECTED SENTRY', air: true, infected: true, scale: 1.3 },
-        bigslime: { kind: 'slime', tier: 2, hp: 200, w: 40, h: 29, name: 'BIG SLIME', big: true },
-        warden: { kind: 'walker', tier: 3, hp: SPECIAL_HP, w: 34, h: 39, name: 'WARDEN', armored: true, scale: 1.3 },
-        hunter: { kind: 'slime', tier: 3, hp: 200, w: 29, h: 21, name: 'HUNTER SLIME', hunter: true },
-        // Bosses (one per deck, in the arena): HP in the hundreds, their own attack cycles, adds mid-fight.
-        foreman: { kind: 'boss', tier: 4, hp: 900, w: 56, h: 64, name: 'FOREMAN', boss: 'foreman', scale: 2.1, title: 'UNINFECTED. UNIMPRESSED.' },
-        tarmother: { kind: 'boss', tier: 4, hp: 1000, w: 72, h: 44, name: 'TAR MOTHER', boss: 'tarmother', big: true, title: 'EVERY SLIME CAME FROM HER.' },
-        amalgam: { kind: 'boss', tier: 4, hp: 1200, w: 60, h: 62, name: 'AMALGAM', boss: 'amalgam', scale: 2, title: 'HALF MACHINE. HALF HUNGER.' }
+        bigslime: { kind: 'slime', tier: 3, hp: TIER3_HP, w: 40, h: 29, name: 'BIG SLIME', big: true },
+        warden: { kind: 'walker', tier: 3, hp: TIER3_HP, w: 34, h: 39, name: 'WARDEN', armored: true, scale: 1.3 },
+        hunter: { kind: 'slime', tier: 3, hp: TIER3_HP, w: 29, h: 21, name: 'HUNTER SLIME', hunter: true },
+        wardenPrime: { kind: 'walker', tier: 4, hp: TIER4_WARDEN_HP, w: 34, h: 39, name: 'WARDEN PRIME', armored: true, scale: 1.3 },
+        alphaHunter: { kind: 'slime', tier: 4, hp: TIER4_HUNTER_HP, w: 29, h: 21, name: 'ALPHA HUNTER', hunter: true },
+        // Tier 5 bosses: one per deck, in the arena; each keeps its own attack cycle and adds mid-fight.
+        foreman: { kind: 'boss', tier: 5, hp: 900, w: 56, h: 64, name: 'FOREMAN', boss: 'foreman', scale: 2.1, title: 'UNINFECTED. UNIMPRESSED.' },
+        tarmother: { kind: 'boss', tier: 5, hp: 1000, w: 72, h: 44, name: 'TAR MOTHER', boss: 'tarmother', big: true, title: 'EVERY SLIME CAME FROM HER.' },
+        amalgam: { kind: 'boss', tier: 5, hp: 1200, w: 60, h: 62, name: 'AMALGAM', boss: 'amalgam', scale: 2, title: 'HALF MACHINE. HALF HUNGER.' }
       };
       const BOSS_BY_DECK = ['foreman', 'tarmother', 'amalgam'];
       const SPECIES_KEYS = Object.keys(SPECIES);
-      // Difficulty bands (Build 29). The room's 20-100% maps linearly into each class's band, so a basic
-      // robot on Purple is still the enemy you learned on Blue, and Purple's pressure comes from what is
-      // in the room. Basics and Moderates never make more than two simultaneous attackers; Hard three.
-      const TIER_CLASS = { robot: 0, slime: 0, sentry: 0, ceiling: 1, infected: 1, infectedSentry: 1, bigslime: 2, warden: 2, hunter: 2, foreman: 3, tarmother: 3, amalgam: 3 };
+      // The room's 20-100% maps linearly into its difficulty class. Basics and Moderates cap at two
+      // simultaneous attackers; Hard, Specials, and Bosses may field three.
+      const TIER_CLASS = { robot: 0, slime: 0, sentry: 0, ceiling: 1, infected: 1, infectedSentry: 1,
+        bigslime: 2, warden: 2, hunter: 2, wardenPrime: 3, alphaHunter: 3, foreman: 4, tarmother: 4, amalgam: 4 };
       const TIER_BANDS = [[.2, .45], [.4, .65], [.6, .8], [.85, 1]];
       const BOSS_LEVEL = { foreman: .85, tarmother: .95, amalgam: 1 };
       function bandedDifficulty(species, roomDiff) {
         const cls = TIER_CLASS[species] ?? 0;
-        if (cls === 3) return BOSS_LEVEL[species] || 1;
+        if (cls === 4) return BOSS_LEVEL[species] || 1;
         const [lo, hi] = TIER_BANDS[cls];
         return lo + (hi - lo) * clamp((roomDiff - .2) / .8, 0, 1);
       }
       const attackerCap = e => (TIER_CLASS[e.species] ?? 0) <= 1 ? 2 : 3;
       const actorH = e => e.species ? SPECIES[e.species].h : e.tier === 1 ? 30 : 16;
-      // Pools per deck: Blue robots, slimes, sentries (+ ceiling slimes from Floor 2); Orange all of tier 1
-      // plus tier 2, and the Warden from Floor 2; Purple leans on tier 2 and gets one special per floor.
+      // Blue introduces Basics, then Ceiling Slimes. Orange adds the Moderate and Hard roster; Purple
+      // leans on the tougher classes and upgrades one enemy to a Tier 4 Special on each floor.
       function speciesPool(deck, floor) {
         if (deck === 0) return floor === 0 ? ['robot', 'robot', 'slime', 'slime', 'sentry'] : ['robot', 'slime', 'slime', 'sentry', 'ceiling'];
-        if (deck === 1) return ['robot', 'slime', 'sentry', 'ceiling', 'infected', 'infectedSentry', 'bigslime'].concat(floor >= 1 ? ['warden'] : []);
-        return ['robot', 'slime', 'sentry', 'ceiling', 'infected', 'infected', 'infectedSentry', 'infectedSentry', 'bigslime', 'bigslime'];
+        if (deck === 1) return ['robot', 'slime', 'sentry', 'ceiling', 'infected', 'infectedSentry', 'bigslime'].concat(floor >= 1 ? ['warden', 'hunter'] : []);
+        return ['robot', 'slime', 'sentry', 'ceiling', 'infected', 'infected', 'infectedSentry', 'infectedSentry', 'bigslime', 'bigslime', 'warden', 'hunter'];
       }
       function enemyDef(species, x, sy, room, diff, roomStart, gateX) {
         const sp = SPECIES[species];
         return { kind: sp.kind, species, tier: sp.tier, x, sy, room, speed: 18 + Math.floor(sy % 7), hp: sp.hp, maxHp: sp.hp, min: x - 45, max: x + 45,
-          lo: roomStart + 30, hi: gateX - 34, diff, diffBonus: sp.tier === 2 ? .15 : sp.tier >= 3 ? .25 : 0 };
+          lo: roomStart + 30, hi: gateX - 34, diff };
       }
       function placeEnemies(rand, list, room, diff, boss, roomStart, gateX, deck = 0, floor = 0) {
         const between = (a, b) => Math.floor(a + rand() * (b - a + 1));
@@ -2542,9 +2553,9 @@
         const candidates = ground.length ? ground : enemies.filter(e => e.room > 0);
         if (!candidates.length) return;
         const pick = candidates[Math.floor(rand() * candidates.length)];
-        const species = pick.kind === 'slime' || (pick.kind !== 'walker' && rand() < .5) ? 'hunter' : 'warden';
+        const species = pick.kind === 'slime' || (pick.kind !== 'walker' && rand() < .5) ? 'alphaHunter' : 'wardenPrime';
         const sp = SPECIES[species];
-        Object.assign(pick, { species, kind: sp.kind, tier: sp.tier, hp: sp.hp, diffBonus: .25, sy: pick.kind === 'walker' || pick.kind === 'slime' ? pick.sy : FLOOR });
+        Object.assign(pick, { species, kind: sp.kind, tier: sp.tier, hp: sp.hp, maxHp: sp.hp, sy: pick.kind === 'walker' || pick.kind === 'slime' ? pick.sy : FLOOR });
       }
       function generateFloor(seed, deck = 0, floor = 0) {
         const layoutRand = seededRandom(hashSeed(seed, deck, floor, 'layout'));
@@ -2737,6 +2748,7 @@
       function spawnSpecies(species, x, feetY, room, diff, extra = {}) {
         const def = enemyDef(species, x, feetY, room, diff, room * ROOM_W, GATE_XS[room]);
         const e = { ...initEnemy(def, game.enemies.length), awareness: 2, calmT: 2, ...extra };
+        if (extra.hp !== undefined && extra.maxHp === undefined) e.maxHp = extra.hp;
         game.enemies.push(e);
         return e;
       }
@@ -2944,7 +2956,7 @@
             noise(at, sfxBus, .06, .08, 'bandpass', 2400, 900, 3);
             tone(at, sfxBus, 'square', 640, 300, .05, .028);
           },
-          // Kill: sub thump, crunch, a metallic ring, a rising zing, and a late crackle; bigger for tier 2.
+          // Kill: sub thump, crunch, a metallic ring, a rising zing, and a late crackle; bigger for Moderate+.
           kill(big = false) {
             const v = big ? 1.35 : 1;
             tone(at, sfxBus, 'sine', 130, 28, .55, .2 * v, .003);
@@ -5040,7 +5052,7 @@
         const pts = [[ox, oy]];
         if (chain.length) chain.forEach(e => pts.push(enemyCenter(e)));
         else {
-          let reach = gunRange(p.power);
+          let reach = gunRange(p.power) * (WEAPONS.arc.rangeMul || 1);
           if (dir.y > .01) reach = Math.min(reach, (FLOOR - oy) / dir.y);
           if (dir.y < -.01) reach = Math.min(reach, (SHOT_TOP - oy) / dir.y);
           pts.push([ox + dir.x * reach, oy + dir.y * reach]);
@@ -5377,9 +5389,9 @@
           g.restore();
         }
       }
-      // Electric Arc: holds a crackling beam (120px) that locks onto the nearest awake enemy in a 40-degree
-      // cone and chains to two more within 76px. Damage ticks every 0.1s (100% / 60% / 40%).
-      const ARC_RANGE = 120; // fallback; live reach is gunRange(power)
+      // Electric Arc: locks in a 40-degree cone at 80% range, then chains to two targets within 76px.
+      // The primary keeps Red-equivalent tick damage; chain hits are 45% / 25% to price in coverage.
+      const ARC_CHAIN_DAMAGE = [1, .45, .25];
       function enemyCenter(e) {
         const b = enemyBox(e);
         return [b.x + b.w / 2, b.y + b.h / 2];
@@ -5393,8 +5405,9 @@
         const oy = p.y + 8 + dir.y * 13;
         const cone = Math.cos(40 * Math.PI / 180);
         const awake = game.enemies.filter(e => e.alive && enemyDarkness(e) === 0 && e.room === game.floor.active);
+        const R = gunRange(p.power) * (WEAPONS.arc.rangeMul || 1);
         let first = null;
-        let best = gunRange(p.power);
+        let best = R;
         for (const e of awake) {
           const [ex, ey] = enemyCenter(e);
           const d = Math.hypot(ex - ox, ey - oy);
@@ -5403,7 +5416,6 @@
           first = e;
         }
         const chain = first ? [first] : [];
-        const R = gunRange(p.power);
         while (first && chain.length < 3) {
           const [lx, ly] = enemyCenter(chain[chain.length - 1]);
           let next = null;
@@ -5429,7 +5441,7 @@
           const dmg = laserDamage(p.power) * .455;
           chain.forEach((e, i) => {
             const [ex, ey] = enemyCenter(e);
-            damageEnemy(e, dmg * [1, .6, .4][i], ex, ey, { color: '#4aa8ff', flash: '#bfe6ff', size: .45, sparks: 3, silent: true, gun: 'arc' });
+            damageEnemy(e, dmg * ARC_CHAIN_DAMAGE[i], ex, ey, { color: '#4aa8ff', flash: '#bfe6ff', size: .45, sparks: 3, silent: true, gun: 'arc' });
           });
           Sound.sfx('arcZap', chain.length);
         }
@@ -5438,9 +5450,9 @@
       function damageEnemy(e, amount, hx, hy, opts = {}) {
         if (!e.alive) return false;
         if (game.floor && enemyDarkness(e) > 0) lightRoom(e.room);
-        // Warden: shots that land on its front plate mostly bounce off. Hits from behind, and the
-        // Arc / Plasma / Void (which strike the body itself), do full damage.
-        if (e.species === 'warden' && Math.sign(hx - e.x) === e.dir && Math.abs(hx - e.x) > 6 && !opts.pierceArmor) {
+        // Warden variants: front-plate hits are reduced; center/behind hits and explicit armor-piercing
+        // effects (Acid puddles and Void collapse) bypass the plate. Arc resolves at the body center.
+        if (e.species && SPECIES[e.species]?.armored && Math.sign(hx - e.x) === e.dir && Math.abs(hx - e.x) > 6 && !opts.pierceArmor) {
           amount *= .3;
           burst(hx, hy, '#c9d2dc', 5, 60);
           if (!opts.silent) Sound.sfx('clank');
@@ -5476,8 +5488,8 @@
           const roll = game.lootRand || Math.random;
           if (game.defeated === 1 || roll() < .2) dropCell(e.x, e.y, 'power');
           else if (roll() < .06) dropCell(e.x, e.y, 'hp');
-          // Every kill pays coins for extra spins: 1 for tier 1, 2 for tier 2, 3 for a special.
-          if (e.species) dropCell(e.x + 12, e.y, 'coin', SPECIES[e.species].tier);
+          // Preserve the slot economy: 1/2/3 coins for Basic/Moderate/Hard and up.
+          if (e.species) dropCell(e.x + 12, e.y, 'coin', Math.min(SPECIES[e.species].tier, 3));
           // Rarely, a mini slot machine (one free spin) drops in rooms without the real one.
           const f = game.floor;
           const roomIdx = e.room ?? f.active;
@@ -5715,8 +5727,9 @@
         e.aimLock = null;
       }
 
-      // ---------- Acid Napalm, Homing Plasma, Rainbow Stars, Void Gun. Same rule as the first three guns:
-      // every point of heat buys one laser bolt's worth of damage (D), fired at about 4.55 heat per second.
+      // ---------- Acid Napalm, Homing Plasma, Rainbow Stars, Void Gun.
+      // D is Red's current hit value after each weapon's explicit damage multiplier; package effects are
+      // applied separately. Acid puddles use unmodified Red-D so their lingering contribution stays clear.
       const RAINBOW = ['#ff5a64', '#ffb23c', '#ffe95a', '#5fe36b', '#4aa8ff', '#b07cff'];
       function fireGun(gun) {
         const p = game.player;
@@ -5744,8 +5757,8 @@
           Sound.sfx('sparkFire', powerTier(p.power));
           game.shake = Math.max(game.shake, 1);
         } else if (gun === 'acid') {
-          // Three pellets in a tight fan (0.5D each) that droop with distance; a pellet that lands on
-          // the floor leaves a burning puddle for 2.5s.
+          // Three pellets in a tight fan (0.5 weapon-D each) droop with distance; floor impacts leave
+          // puddles for 2.5s, each ticking at 0.25 Red-D per second while an enemy stays in it.
           const base = Math.atan2(dir.y, dir.x);
           for (const k of [-1, 0, 1]) {
             const a = base + k * .1;
@@ -5756,25 +5769,26 @@
           addHeat(1.5);
           Sound.sfx('acidFire');
         } else if (gun === 'plasma') {
-          // A slow orb (2D) that turns toward the nearest awake enemy.
+          // Auto-aim buys reliability, not a larger hit: the 6x6 collision box is independent of orb art.
           game.bullets.push({ x: ox - 3, y: oy - 3, w: 6, h: 6, vx: dir.x * 130, vy: dir.y * 130, dirX: dir.x, dirY: dir.y, speed: 130,
-            life: 3, age: 0, kind: 'plasma', damage: D * 2, range: gunRange(p.power), tier: powerTier(p.power) });
+            life: 3, age: 0, kind: 'plasma', damage: D, range: R, tier: powerTier(p.power) });
           p.fireCd = .44;
           addHeat(2);
           Sound.sfx('plasmaFire');
         } else if (gun === 'rainbow') {
-          // Rainbow bullets keep their established speed, cadence, damage, and bounce behavior.
+          // Rainbow keeps its ricochet package, but now travels and fires faster for a lower per-hit value.
           const hue = Math.floor(Math.random() * 6);
-          game.bullets.push({ x: ox - 3, y: oy - 3, w: 7, h: 7, vx: dir.x * 280, vy: dir.y * 280, dirX: dir.x, dirY: dir.y,
+          const speed = W.projectileSpeed || 280;
+          game.bullets.push({ x: ox - 3, y: oy - 3, w: 7, h: 7, vx: dir.x * speed, vy: dir.y * speed, dirX: dir.x, dirY: dir.y,
             life: 2, age: 0, kind: 'star', damage: D, bounces: powerTier(p.power) >= 2 ? 2 : 1, hue, range: R, tier: powerTier(p.power) });
-          p.fireCd = .22;
+          p.fireCd = W.interval || .22;
           addHeat(1);
           Sound.sfx('starFire', hue);
         } else if (gun === 'void') {
-          // A slow dark orb: near an enemy it anchors, pulls everything within 80px toward it for 0.8s,
-          // then collapses for 5D on everything within reach.
+          // A slow dark orb: near an enemy it anchors, pulls everything within 80px for 0.8s,
+          // then collapses for 4D on every target in reach.
           game.bullets.push({ x: ox - 4, y: oy - 4, w: 8, h: 8, vx: dir.x * 95, vy: dir.y * 95, dirX: dir.x, dirY: dir.y,
-            life: 4, age: 0, kind: 'void', damage: D * 5, phase: 'fly', t: 0, range: R, travel: 0, tier: powerTier(p.power) });
+            life: 4, age: 0, kind: 'void', damage: D * 4, phase: 'fly', t: 0, range: R, travel: 0, tier: powerTier(p.power) });
           p.fireCd = 1.3;
           addHeat(5);
           Sound.sfx('voidFire');
@@ -5793,6 +5807,7 @@
         let target = null;
         let best = 170;
         for (const e of awakeEnemies()) {
+          if (b.hit?.has(e)) continue;
           const [ex, ey] = enemyCenter(e);
           const d = Math.hypot(ex - cx, ey - cy);
           if (d < best) {
@@ -5885,30 +5900,31 @@
           return;
         }
         if (f.puddles.length > 24) f.puddles.shift();
-        f.puddles.push({ x, w: 26, life: 2.5, maxLife: 2.5, tick: 0 });
+        f.puddles.push({ x, w: 26, life: 2.5, maxLife: 2.5, tick: .1 });
         burst(x, FLOOR - 2, '#5fe36b', 5, 40);
       }
-      // Puddles burn 0.25D per second to anything standing in them (ticked every 0.1s).
+      // Puddles burn 0.25 Red-D per second (0.625D over a full 2.5s stay), with a frame-stable 0.1s tick.
       function updatePuddles(dt) {
         const f = game.floor;
         if (!f.puddles.length) return;
         const D = laserDamage(game.player.power);
         for (let i = f.puddles.length - 1; i >= 0; i--) {
           const q = f.puddles[i];
+          const activeDt = Math.min(dt, Math.max(0, q.life));
           q.life -= dt;
-          if (q.life <= 0) {
-            f.puddles.splice(i, 1);
-            continue;
+          if (q.life > 0 && Math.random() < dt * 9) game.particles.push({ type: 'smoke', x: q.x + (Math.random() - .5) * q.w, y: FLOOR - 3, vx: (Math.random() - .5) * 8, vy: -10 - Math.random() * 12, life: .9, maxLife: .9, color: '#1e6a2c', inner: '#5fe36b', size: 2, grow: 7 });
+          if (activeDt > 0) {
+            q.tick -= activeDt;
+            while (q.tick <= 1e-9) {
+              q.tick += .1;
+              const zone = { x: q.x - q.w / 2, y: FLOOR - 8, w: q.w, h: 9 };
+              for (const e of game.enemies) {
+                if (!e.alive || !e.species || !overlap(zone, enemyBox(e))) continue;
+                damageEnemy(e, D * .025, e.x, FLOOR - 4, { color: '#5fe36b', flash: '#c8ffc0', size: .35, sparks: 2, silent: true, pierceArmor: true, gun: 'acid' });
+              }
+            }
           }
-          if (Math.random() < dt * 9) game.particles.push({ type: 'smoke', x: q.x + (Math.random() - .5) * q.w, y: FLOOR - 3, vx: (Math.random() - .5) * 8, vy: -10 - Math.random() * 12, life: .9, maxLife: .9, color: '#1e6a2c', inner: '#5fe36b', size: 2, grow: 7 });
-          q.tick -= dt;
-          if (q.tick > 0) continue;
-          q.tick = .1;
-          const zone = { x: q.x - q.w / 2, y: FLOOR - 8, w: q.w, h: 9 };
-          for (const e of game.enemies) {
-            if (!e.alive || !e.species || !overlap(zone, enemyBox(e))) continue;
-            damageEnemy(e, D * .025, e.x, FLOOR - 4, { color: '#5fe36b', flash: '#c8ffc0', size: .35, sparks: 2, silent: true, pierceArmor: true, gun: 'acid' });
-          }
+          if (q.life <= 0) f.puddles.splice(i, 1);
         }
       }
 
@@ -7204,8 +7220,8 @@
         }
       }
 
-      // What comes out of a dying tier-2 enemy: infected robots and sentries release a slime, a big slime
-      // splits into two small ones. Spawned slimes arrive awake and already aggressive.
+      // Moderate infected robots/sentries release a slime; the Hard Big Slime splits into two small ones.
+      // Spawned slimes arrive awake and already aggressive.
       function burstSpawn(e) {
         const sp = SPECIES[e.species];
         const feet = e.y + sp.h;
@@ -8058,7 +8074,7 @@
           if (!remove && b.kind !== 'enemy') {
             for (const e of game.enemies) {
               if (!e.alive || !overlap(b, enemyBox(e))) continue;
-              if ((b.kind === 'heat' || b.kind === 'red') && b.hit?.has(e)) continue;
+              if ((b.kind === 'heat' || b.kind === 'red' || b.kind === 'plasma') && b.hit?.has(e)) continue;
               // Spark: at most four of the six sparks count against one target.
               if (b.kind === 'spark') {
                 e.sparkHits = e.sparkHits || {};
@@ -8083,7 +8099,8 @@
                 continue;
               }
               if (b.kind === 'plasma' && (b.tier || 0) >= 3 && !b.split) {
-                for (const side of [-1, 1]) game.bullets.push({ ...b, split: true, hist: [], x: b.x, y: b.y, vx: -b.vy * side * .8, vy: b.vx * side * .8, damage: b.damage * .5, life: 1, age: 0, range: b.range });
+                for (const side of [-1, 1]) game.bullets.push({ ...b, split: true, hit: new Set([e]), hist: [], x: b.x, y: b.y,
+                  vx: -b.vy * side * .8, vy: b.vx * side * .8, damage: b.damage * .5, life: 1, age: 0, range: b.range });
               }
               remove = true;
               break;
@@ -11158,12 +11175,13 @@
         }
         ui.fullscreenToggle.setAttribute('aria-pressed', String(!!document.fullscreenElement));
       }
-      // ---------- Dev build: unlocked from SETTINGS with the keypad code 2468. Adds a mid-left HUD
-      // with unlimited life, unlimited coins, +5 power and a gun picker.
-      const dev = { on: false, life: false, coins: false, code: '' };
+      // ---------- Dev build: unlocked from SETTINGS with keypad code 2468, or directly with ?dev=1.
+      // The test HUD can set exact benchmark power, choose a gun, and spawn targets by tier.
+      const dev = { on: urlParams.get('dev') === '1', life: false, coins: false, code: '' };
       const devUi = { keypad: document.getElementById('devKeypad'), code: document.getElementById('devCode'), hud: document.getElementById('devHud'),
         button: document.getElementById('devButton'), state: document.getElementById('devState'), life: document.getElementById('devLife'),
         coins: document.getElementById('devCoins'), power: document.getElementById('devPower'), guns: document.getElementById('devGuns') };
+      devUi.button.setAttribute('aria-pressed', String(dev.on));
       function devKey(k) {
         if (k === 'X') { devUi.keypad.hidden = true; dev.code = ''; return; }
         if (k === 'C') dev.code = '';
@@ -11202,7 +11220,7 @@
       devUi.life.addEventListener('click', () => { dev.life = !dev.life; devUi.life.setAttribute('aria-pressed', String(dev.life)); });
       document.getElementById('devOneHit').addEventListener('click', e => { dev.oneHit = !dev.oneHit; e.currentTarget.setAttribute('aria-pressed', String(dev.oneHit)); });
       document.getElementById('devHeat').addEventListener('click', e => { dev.noHeat = !dev.noHeat; e.currentTarget.setAttribute('aria-pressed', String(dev.noHeat)); if (dev.noHeat && game?.floor) { game.player.heat = 0; game.player.overheated = false; syncHud(); } });
-      // Test room: a lit, cleared, door-open floor with nothing in it; spawn what you want to look at.
+      // Test room: a lit, cleared, door-open floor. Targets spawn close enough to test short-range guns.
       function startTestRoom() {
         if (!dev.on) return;
         newRun();
@@ -11214,6 +11232,7 @@
         game.enemies.length = 0;
         game.testRoom = true;
         game.player.x = 300;
+        if (Number.isFinite(devPower)) game.player.power = clamp(Math.round(devPower), 1, POWER_MAX);
         camera = clamp(game.player.x - scene.width * .4, 0, Math.max(0, game.worldWidth - scene.width));
         accumulator = 0;
         syncHud();
@@ -11222,17 +11241,52 @@
       }
       document.getElementById('devRoom').addEventListener('click', startTestRoom);
       const devSpawns = document.getElementById('devSpawns');
-      devSpawns.innerHTML = Object.keys(SPECIES).map(k => `<button type="button" data-species="${k}" style="--gun:${SPECIES[k].kind === 'boss' ? '#ffd36c' : SPECIES[k].tier >= 3 ? '#ff8ad6' : SPECIES[k].tier === 2 ? '#b698de' : '#a9c0ff'}">${SPECIES[k].name}</button>`).join('');
+      const DEV_TIER_NAMES = { 1: 'BASIC', 2: 'MODERATE', 3: 'HARD', 4: 'SPECIALS', 5: 'BOSSES' };
+      devSpawns.innerHTML = [1, 2, 3, 4, 5].map(tier => {
+        const entries = Object.entries(SPECIES).filter(([, sp]) => sp.tier === tier);
+        if (!entries.length) return '';
+        const buttons = entries.map(([key, sp]) => {
+          const color = sp.kind === 'boss' ? '#ffd36c' : tier === 4 ? '#ffcf7a' : tier === 3 ? '#ff8ad6' : tier === 2 ? '#b698de' : '#a9c0ff';
+          return `<button type="button" data-species="${key}" title="Tier ${tier} ${DEV_TIER_NAMES[tier]}" style="--gun:${color}">${sp.name}</button>`;
+        }).join('');
+        return `<span class="dev-tier-label">T${tier} ${DEV_TIER_NAMES[tier]}</span>${buttons}`;
+      }).join('');
       devSpawns.querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
         if (!game?.floor || mode !== 'playing') return;
         const p = game.player;
         const sp = SPECIES[b.dataset.species];
-        const x = clamp(p.x + p.w / 2 + p.face * (sp.kind === 'boss' ? 170 : 120), game.floor.active * ROOM_W + 60, GATE_XS[game.floor.active] - 60);
-        const e = spawnSpecies(b.dataset.species, x, sp.air ? 90 : sp.ceiling ? CEIL_Y : FLOOR, game.floor.active, .6);
+        const roomStart = game.floor.active * ROOM_W;
+        const minX = roomStart + 60;
+        const maxX = GATE_XS[game.floor.active] - 60;
+        const side = Math.sign(p.face) || 1;
+        const centerX = p.x + p.w / 2;
+        const startDistance = sp.kind === 'boss' ? 82 : 50;
+        const maxDistance = side > 0 ? maxX - centerX : centerX - minX;
+        let x = clamp(centerX + side * Math.min(startDistance, maxDistance), minX, maxX);
+        const nearby = game.enemies.filter(e => e.alive && e.room === game.floor.active);
+        for (let distance = startDistance; distance <= maxDistance; distance += 4) {
+          const candidate = centerX + side * distance;
+          const clear = nearby.every(other => {
+            const otherWidth = SPECIES[other.species]?.w || (other.kind === 'boss' ? 56 : 34);
+            return Math.abs(candidate - other.x) >= (sp.w + otherWidth) / 2 + 6;
+          });
+          if (clear) { x = candidate; break; }
+        }
+        const feetY = sp.air ? clamp(p.y + 12, 42, 150) : sp.ceiling ? CEIL_Y : FLOOR;
+        const e = spawnSpecies(b.dataset.species, x, feetY, game.floor.active, .6);
+        e.dir = -side;
         e.maxHp = e.hp;
         burst(x, FLOOR - 20, '#ffd36c', 10, 60);
       }));
-      document.getElementById('devClear').addEventListener('click', () => { if (game?.floor) { game.enemies.forEach(e => { e.alive = false; }); game.floor.corpses.length = 0; game.bullets.length = 0; syncHud(); } });
+      document.getElementById('devClear').addEventListener('click', () => {
+        if (!game?.floor) return;
+        game.enemies.forEach(e => { e.alive = false; });
+        game.floor.corpses.length = 0;
+        game.floor.puddles.length = 0;
+        game.floor.beams.length = 0;
+        game.bullets.length = 0;
+        syncHud();
+      });
       document.getElementById('devKillAll').addEventListener('click', () => { if (game?.floor) game.enemies.filter(e => e.alive && e.room === game.floor.active).forEach(e => damageEnemy(e, 1e9, e.x, e.y + 10, { gun: game.player.weapon })); });
       devUi.hud.querySelectorAll('.dev-slots button').forEach(b => b.addEventListener('click', () => { if (game?.floor && mode === 'playing') spawnSlot(b.dataset.tier, game.player.x + 90); }));
       // Deck look: swaps the environment remap, the interface palette and the music key in place.
@@ -11248,6 +11302,20 @@
       devUi.coins.addEventListener('click', () => { dev.coins = !dev.coins; devUi.coins.setAttribute('aria-pressed', String(dev.coins)); if (dev.coins && run) { run.credits = 999; syncHud(); } });
       devUi.power.addEventListener('click', () => { if (game?.floor) { game.player.power = Math.min(POWER_MAX, game.player.power + 5); syncHud(); } });
       document.getElementById('devPowerDown').addEventListener('click', () => { if (game?.floor) { game.player.power = Math.max(1, game.player.power - 5); syncHud(); } });
+      const setDevPower = value => {
+        if (!game?.floor) return;
+        game.player.power = value;
+        if (game.testRoom) {
+          game.player.heat = 0;
+          game.player.overheated = false;
+          game.player.overheatTime = 0;
+          game.player.fireCd = 0;
+          game.player.charge = 0;
+        }
+        syncHud();
+      };
+      document.getElementById('devPowerOne').addEventListener('click', () => setDevPower(1));
+      document.getElementById('devPowerMax').addEventListener('click', () => setDevPower(15));
       document.getElementById('devToggle').addEventListener('click', () => {
         const collapsed = devUi.hud.dataset.collapsed !== 'true';
         devUi.hud.dataset.collapsed = String(collapsed);
@@ -11261,6 +11329,7 @@
         p.charge = 0;
         p.arcOn = false;
         p.arc = null;
+        if (game.testRoom) { p.heat = 0; p.overheated = false; p.overheatTime = 0; p.fireCd = 0; }
         syncHud();
         devUi.guns.querySelectorAll('button').forEach(o => o.classList.toggle('on', o === b));
       }));
@@ -13408,82 +13477,66 @@
               rect(sx, sy, 1, 1, '#9cff8a');
             }
           } else if (b.kind === 'plasma') {
-            // Plasma orb: a dark violet sphere with a bright rim, a three-blade swirl turning inside,
-            // a white core and a lens-flare cross that breathes, towing a ribbon of fading orbs.
+            // Compact, high-contrast orb. Rays are decorative only: collisions stay on the 6x6 bullet box.
             const cx = b.x + b.w / 2 - cam;
             const cy = b.y + b.h / 2;
+            const tier = b.tier || 0;
+            const coreR = 3 + (tier >= 2 ? 1 : 0);
             if (b.hist) {
+              const trail = b.hist.slice(-6);
               g.save();
-              b.hist.forEach(([hx, hy], i) => {
-                const u = (i + 1) / b.hist.length;
-                g.globalAlpha = u * .55;
-                sunRows(hx - cam, hy, Math.max(1, Math.round(u * 4)), i % 2 ? '#b07cff' : '#5a3aa8');
-                if (i % 3 === 0) rect(hx - cam + Math.round(Math.sin(i * 2 + b.age * 20) * 4), hy - 2, 1, 1, '#e2ccff');
+              trail.forEach(([hx, hy], i) => {
+                const u = (i + 1) / trail.length;
+                g.globalAlpha = u * .3;
+                sunRows(hx - cam, hy, Math.max(1, Math.round(u * 2)), i % 2 ? '#b07cff' : '#382052');
+                if (i % 2 === 0) rect(hx - cam + Math.round(Math.sin(i * 2 + b.age * 20) * 2), hy - 1, 1, 1, '#e2ccff');
               });
               g.restore();
             }
             g.save();
             g.globalCompositeOperation = 'lighter';
             g.imageSmoothingEnabled = true;
-            g.globalAlpha = .55;
-            g.drawImage(lightSprite('#b07cff'), cx - 13, cy - 13, 26, 26);
+            g.globalAlpha = .24;
+            g.drawImage(lightSprite('#b07cff'), cx - 7, cy - 7, 14, 14);
             g.restore();
             g.imageSmoothingEnabled = false;
-            // Uneven plasma spines flicker out from the sphere as bright, pixel-edged ray sprites.
-            const rayTier = b.tier || 0;
-            const rayCount = 7 + (rayTier >= 1 ? 2 : 0) + (rayTier >= 3 ? 3 : 0);
+            // Short, sparse spines stop at about 12px from the center instead of reading as a sun.
+            const rayCount = 5 + (tier >= 2 ? 1 : 0);
             const rays = [];
             for (let i = 0; i < rayCount; i++) {
-              const a = b.age * (i % 2 ? -1.1 : .85) + i * Math.PI * 2 / rayCount + Math.sin(b.age * 11 + i * 3.7) * .12;
+              const a = b.age * (i % 2 ? -.85 : .7) + i * Math.PI * 2 / rayCount + Math.sin(b.age * 11 + i * 3.7) * .08;
               const nx = -Math.sin(a);
               const ny = Math.cos(a);
-              const len = 5 + ((i * 7 + Math.floor(b.age * 18)) % 5) + rayTier * .45;
-              const bend = Math.sin(b.age * 19 + i * 4.3) * 2.2;
-              const sx = cx + Math.cos(a) * 4.4;
-              const sy = cy + Math.sin(a) * 4.4;
-              const mx = cx + Math.cos(a) * (7 + len * .35) + nx * bend * .45;
-              const my = cy + Math.sin(a) * (7 + len * .35) + ny * bend * .45;
-              const ex = cx + Math.cos(a) * (8 + len) + nx * bend;
-              const ey = cy + Math.sin(a) * (8 + len) + ny * bend;
+              const len = 3 + ((i * 5 + Math.floor(b.age * 16)) % 4);
+              const bend = Math.sin(b.age * 19 + i * 4.3) * .8;
+              const sx = cx + Math.cos(a) * (coreR - .5);
+              const sy = cy + Math.sin(a) * (coreR - .5);
+              const mx = cx + Math.cos(a) * (coreR + 1.5 + len * .35) + nx * bend * .4;
+              const my = cy + Math.sin(a) * (coreR + 1.5 + len * .35) + ny * bend * .4;
+              const ex = cx + Math.cos(a) * (coreR + 2 + len) + nx * bend;
+              const ey = cy + Math.sin(a) * (coreR + 2 + len) + ny * bend;
               rays.push({ sx, sy, mx, my, ex, ey, bright: Math.sin(b.age * 27 + i * 5.1) > -.15 });
             }
-            g.save();
-            g.globalCompositeOperation = 'lighter';
-            g.imageSmoothingEnabled = true;
             for (const ray of rays) {
-              g.globalAlpha = ray.bright ? .3 : .18;
-              g.drawImage(lightSprite('#b07cff'), ray.ex - 5, ray.ey - 5, 10, 10);
-            }
-            g.restore();
-            g.imageSmoothingEnabled = false;
-            for (const ray of rays) {
-              g.globalAlpha = ray.bright ? .92 : .62;
-              pixelLine(ray.sx, ray.sy, ray.mx, ray.my, '#5a3aa8', 2);
-              pixelLine(ray.mx, ray.my, ray.ex, ray.ey, '#d8baff', 1);
+              g.globalAlpha = ray.bright ? .8 : .45;
+              pixelLine(ray.sx, ray.sy, ray.mx, ray.my, '#25103f', 2);
+              pixelLine(ray.mx, ray.my, ray.ex, ray.ey, ray.bright ? '#e2ccff' : '#b07cff', 1);
               if (ray.bright) rect(ray.ex, ray.ey, 1, 1, '#ffffff');
             }
-            g.globalAlpha = 1;
-            // Tier 1: a second swirl ring. Tier 2: an outer halo ring with four motes. Tier 3: white
-            // heart, a wider flare and a counter-rotating halo.
-            const tier = b.tier || 0;
-            const R0 = 5 + (tier >= 1 ? 1 : 0);
-            sunRows(cx, cy, R0, '#5a3aa8');
-            sunRows(cx, cy, R0 - 1, '#2a1a50');
-            const blades = 3 + (tier >= 1 ? 2 : 0);
+            g.globalAlpha = .95;
+            // A dark rim and purple body keep the small orb legible on both bright and dark backgrounds.
+            sunRows(cx, cy, coreR + 1, '#160a2e');
+            sunRows(cx, cy, coreR, '#5a3aa8');
+            sunRows(cx, cy, coreR - 1, '#2a1a50');
+            const blades = 2 + (tier >= 2 ? 1 : 0);
             for (let k = 0; k < blades; k++) {
-              const a = b.age * 9 + k * Math.PI * 2 / blades;
-              fillPoly([[cx, cy], [cx + Math.cos(a) * (R0 - .5), cy + Math.sin(a) * (R0 - .5)], [cx + Math.cos(a + .9) * (R0 - 1.5), cy + Math.sin(a + .9) * (R0 - 1.5)]], '#b07cff');
-              fillPoly([[cx, cy], [cx + Math.cos(a + .2) * 3, cy + Math.sin(a + .2) * 3], [cx + Math.cos(a + .8) * 2.5, cy + Math.sin(a + .8) * 2.5]], '#e2ccff');
+              const a = b.age * 8 + k * Math.PI * 2 / blades;
+              fillPoly([[cx, cy], [cx + Math.cos(a) * (coreR - 1), cy + Math.sin(a) * (coreR - 1)], [cx + Math.cos(a + .9) * (coreR - 1.5), cy + Math.sin(a + .9) * (coreR - 1.5)]], '#b07cff');
             }
             rect(cx - 1, cy - 1, 2, 2, '#ffffff');
-            if (tier >= 3) sunRows(cx, cy, 1.5, '#ffffff');
-            if (tier >= 2) for (let k = 0; k < 4; k++) {
-              const a = -b.age * 6 + k * Math.PI / 2;
-              rect(cx + Math.cos(a) * (R0 + 3), cy + Math.sin(a) * (R0 + 3), tier >= 3 ? 2 : 1, tier >= 3 ? 2 : 1, k % 2 ? '#e2ccff' : '#b07cff');
-            }
-            const flare = 3 + Math.floor(b.age * 10) % 3 + (tier >= 3 ? 3 : 0);
+            const flare = tier >= 3 ? 3 : 2;
             g.save();
-            g.globalAlpha = .6;
+            g.globalAlpha = .62;
             rect(cx - flare, cy, flare * 2 + 1, 1, '#e2ccff');
             rect(cx, cy - flare, 1, flare * 2 + 1, '#e2ccff');
             g.restore();
@@ -13813,6 +13866,23 @@
         }
       }
 
+      // Numeric health readout is deliberately limited to the dev test room, so hit counts can be
+      // compared without adding combat HUD noise to the normal run.
+      function drawTestEnemyHealth(e, cam) {
+        const maxHp = Math.max(1, e.maxHp || SPECIES[e.species]?.hp || 1);
+        const currentHp = Math.max(0, e.hp);
+        const shownHp = Number.isInteger(currentHp) ? currentHp : currentHp.toFixed(1);
+        const ratio = clamp(e.hp / maxHp, 0, 1);
+        const box = enemyBox(e);
+        const width = Math.max(24, Math.min(54, Math.round(box.w)));
+        const x = Math.round(box.x + box.w / 2 - width / 2 - cam);
+        const y = Math.max(26, Math.round(box.y - 10));
+        rect(x - 1, y - 2, width + 2, 5, '#0b0814');
+        rect(x, y - 1, width, 3, '#31405a');
+        if (ratio > 0) rect(x, y - 1, Math.max(1, width * ratio), 3, ratio > .5 ? '#7ff0e0' : '#ff8a7a');
+        label(`${shownHp}/${maxHp}`, x + width / 2, y - 3, '#fff6dc', 5, 'center');
+      }
+
       function drawWorld() {
         const cam = Math.round(camera);
         let shakeX = 0;
@@ -13907,6 +13977,7 @@
             g.restore();
             g.imageSmoothingEnabled = false;
           }
+          if (dev.on && game.testRoom && e.species) drawTestEnemyHealth(e, cam);
         }
         drawParticles(cam, true);
         drawBullets(cam);
