@@ -15,6 +15,23 @@ const server = http.createServer((req, res) => {
     res.writeHead(200, { 'content-type': 'text/plain', 'cache-control': 'no-store' });
     return res.end('ok');
   }
+  // direct file grabs: /midnight-diner.zip and /index.html.txt always download
+  const extra = {
+    '/midnight-diner.zip': ['midnight-diner.zip', 'application/zip'],
+    '/index.html.txt': ['index.html.txt', 'text/plain; charset=utf-8'],
+    '/game.txt': ['index.html.txt', 'text/plain; charset=utf-8'],
+  }[url];
+  if (extra) {
+    const body = fs.readFileSync(path.join(root, extra[0]));
+    res.writeHead(200, {
+      'content-type': extra[1],
+      'content-length': body.length,
+      'content-disposition': `attachment; filename="${path.basename(extra[0])}"`,
+      'cache-control': 'no-store',
+      'access-control-allow-origin': '*',
+    });
+    return res.end(req.method === 'HEAD' ? undefined : body);
+  }
   const file = fs.readFileSync(path.join(root, 'midnight-diner.html'));
   // /index.html?download=1 saves the file instead of playing it
   const wantsFile = /download/i.test(url) || /[?&]download=1/.test(req.url || '');
