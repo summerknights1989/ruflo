@@ -9,10 +9,10 @@ import zlib from 'node:zlib';
 const root = path.resolve(import.meta.dirname, '..');
 const outDir = process.argv[2] || path.join(root, '.shots');
 
-export function loadGame() {
-  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+export function loadGame(file = path.join(root, 'index.html')) {
+  const html = fs.readFileSync(file, 'utf8');
   const m = html.match(/<script>([\s\S]*)<\/script>/);
-  if (!m) throw new Error('no <script> found in index.html');
+  if (!m) throw new Error('no <script> found in ' + file);
   const code = m[1];
 
   const listeners = [];
@@ -57,7 +57,7 @@ export function loadGame() {
   sandbox.globalThis = sandbox;
   sandbox.self = sandbox;
   vm.createContext(sandbox);
-  vm.runInContext(code, sandbox, { filename: 'index.html' });
+  vm.runInContext(code, sandbox, { filename: file });
   if (!sandbox.__MD) throw new Error('game did not expose __MD');
   return sandbox;
 }
