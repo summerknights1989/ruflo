@@ -1654,7 +1654,7 @@
         radial-gradient(circle at 48% 42%, rgba(18, 32, 68, .98), rgba(6, 12, 32, .99) 70%) padding-box,
         linear-gradient(135deg, var(--fire-light), var(--fire) 48%, var(--fire-dark)) border-box;
       box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .1), 0 4px 0 rgba(3, 6, 18, .82), 0 12px 18px rgba(2, 7, 17, .32);
-      transition: filter .12s ease, box-shadow .12s ease;
+      transition: transform .1s steps(2, end), filter .12s ease, box-shadow .12s ease;
     }
     body.ui-v44 .fire-stick::before {
       content: '';
@@ -1676,6 +1676,7 @@
       border: 1px solid rgba(169, 192, 255, .18);
       border-radius: 50%;
       box-shadow: inset 0 0 0 2px rgba(4, 11, 29, .42);
+      transition: border-color .12s ease, box-shadow .12s ease;
       pointer-events: none;
     }
     body.ui-v44 .fire-knob {
@@ -1707,8 +1708,13 @@
     }
     body.ui-v44 .fire-stick.active {
       opacity: 1;
-      filter: brightness(1.15) saturate(1.12);
-      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .14), 0 4px 0 rgba(3, 6, 18, .82), 0 0 0 2px color-mix(in srgb, var(--fire-light) 58%, transparent), 0 0 18px color-mix(in srgb, var(--fire) 64%, transparent);
+      transform: translateY(1px) scale(.98);
+      filter: brightness(1.1) saturate(1.08);
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .14), 0 3px 0 rgba(3, 6, 18, .82), 0 0 0 1px color-mix(in srgb, var(--fire-light) 42%, transparent), 0 0 12px color-mix(in srgb, var(--fire) 42%, transparent);
+    }
+    body.ui-v44 .fire-stick.active::after {
+      border-color: color-mix(in srgb, var(--fire-light) 42%, rgba(169, 192, 255, .18));
+      box-shadow: inset 0 0 0 2px rgba(4, 11, 29, .42), 0 0 6px color-mix(in srgb, var(--fire) 34%, transparent);
     }
     body.ui-v44 .fire-stick.active .fire-knob {
       background:
@@ -1716,7 +1722,7 @@
         radial-gradient(circle at 45% 34%, #fff6dc, var(--fire-light) 34%, var(--fire) 62%, var(--fire-dark));
       box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .32), inset 0 -4px 0 rgba(39, 9, 26, .22), 0 2px 0 rgba(3, 6, 18, .7);
     }
-    body.ui-v44 .fire-stick.active::before { opacity: 1; animation-duration: 12s; }
+    body.ui-v44 .fire-stick.active::before { opacity: 1; animation-duration: 20s; }
     body.ui-v44 .fire-stick.overheated::before { background: repeating-conic-gradient(from 0deg, rgba(255, 90, 100, .95) 0 2deg, transparent 2deg 15deg); }
     body.ui-v44 .fire-stick.overheated .fire-knob { filter: grayscale(.78) saturate(.32) brightness(.8); }
 
@@ -1776,9 +1782,10 @@
     body.ui-v44 #touchControls #weaponButton.active,
     body.ui-v44 #touchControls #weaponButton:active {
       opacity: 1;
-      transform: translateY(2px) scale(.94);
-      filter: brightness(1.18) saturate(1.15);
-      box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .24), inset 0 -2px 0 rgba(2, 7, 23, .62), 0 1px 0 rgba(3, 6, 18, .8);
+      transform: translateY(1px) scale(.96);
+      filter: brightness(1.12) saturate(1.08);
+      box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .24), inset 0 -2px 0 rgba(2, 7, 23, .62), 0 1px 0 rgba(3, 6, 18, .8), 0 0 0 1px color-mix(in srgb, var(--ui-signal) 42%, transparent), 0 0 11px color-mix(in srgb, var(--ui-signal) 36%, transparent);
+      animation-play-state: paused;
     }
 
     @media (max-width: 720px), (max-height: 480px) {
@@ -1806,7 +1813,9 @@
       body.ui-v44 #hud.low-hp .hud-sigil-hp svg,
       body.ui-v44 #touchControls #weaponButton.ready,
       body.ui-v44 #touchControls #weaponButton.ready .snap-graphic svg { animation: none !important; }
-      body.ui-v44 .dpad-arrow { transition: none; }
+      body.ui-v44 .dpad-arrow,
+      body.ui-v44 .fire-stick,
+      body.ui-v44 .fire-stick::after { transition: none; }
       body.ui-v44 #touchControls #weaponButton { transition: none; }
     }
   </style>
@@ -2088,7 +2097,7 @@
       const L1 = 154;
       const L2 = 114;
       const FLOOR_NUMBER = 1;
-      const BUILD = 46;
+      const BUILD = 47;
       const POWER_MAX = 20; // 15 live levels + 5 stored; damage, range and looks cap at 15
       const POWER_LIVE = 15;
       const powerTier = power => Math.min(POWER_LIVE, power) >= 15 ? 3 : power >= 10 ? 2 : power >= 5 ? 1 : 0;
@@ -5189,9 +5198,7 @@
       function fireHeat(charge) {
         const p = game.player;
         const dir = p.heatAim || explicitAim() || { x: p.face, y: 0 };
-        if (Math.abs(dir.x) > .2) p.face = Math.sign(dir.x);
-        p.aimX = dir.x;
-        p.aimY = dir.y;
+        trackAim(p, dir);
         const tap = charge < .2;
         const k = tap ? 0 : (charge - .2) / .8;
         const full = charge >= .85;
@@ -5302,9 +5309,7 @@
       function updateArc(dt) {
         const p = game.player;
         const dir = explicitAim() || { x: p.face, y: 0 };
-        if (Math.abs(dir.x) > .2) p.face = Math.sign(dir.x);
-        p.aimX = dir.x;
-        p.aimY = dir.y;
+        trackAim(p, dir);
         p.aim = 1;
         const ox = p.x + p.w / 2 + p.face * 4 + dir.x * 14;
         const oy = p.y + 8 + dir.y * 13;
@@ -5638,9 +5643,7 @@
       function fireGun(gun) {
         const p = game.player;
         const dir = explicitAim() || { x: p.face, y: 0 };
-        if (Math.abs(dir.x) > .2) p.face = Math.sign(dir.x);
-        p.aimX = dir.x;
-        p.aimY = dir.y;
+        trackAim(p, dir);
         const ox = p.x + p.w / 2 + p.face * 4 + dir.x * 14;
         const oy = p.y + 8 + dir.y * 13;
         const W = WEAPONS[gun];
@@ -5878,6 +5881,13 @@
         return length > .001 ? { x: x / length, y: y / length } : null;
       }
 
+      const AIM_FACE_DEADZONE = .05;
+      function trackAim(p, dir) {
+        if (Math.abs(dir.x) > AIM_FACE_DEADZONE) p.face = Math.sign(dir.x);
+        p.aimX = dir.x;
+        p.aimY = dir.y;
+      }
+
       function updateRangerMotion(p, dt) {
         if (p.face !== p.motionFace) {
           p.hairX = -p.hairX;
@@ -5919,9 +5929,7 @@
           const P = Math.min(POWER_LIVE, p.power);
           const tier = Math.floor((P - 1) / 3);
           const dir = explicitAim() || { x: p.face, y: 0 };
-          if (Math.abs(dir.x) > .2) p.face = Math.sign(dir.x);
-          p.aimX = dir.x;
-          p.aimY = dir.y;
+          trackAim(p, dir);
           const size = 4 + Math.floor(tier / 2);
           const originX = p.x + p.w / 2 + p.face * 4 + dir.x * 14;
           const originY = p.y + 8 + dir.y * 13;
@@ -5949,6 +5957,7 @@
           snapCircuit();
           return;
         }
+        trackAim(p, { x: p.face, y: 0 });
         const w = pulse ? 9 : 6;
         const x = p.face > 0 ? p.x + p.w - 1 : p.x - w + 1;
         game.bullets.push({ x, y: p.y + 11, w, h: pulse ? 5 : 3, vx: p.face * (pulse ? 264 : 310), life: 1.45, kind: pulse ? 'pulse' : 'blaster' });
@@ -6213,7 +6222,7 @@
         }
       }
 
-      // ---------- Dark rooms: overhead fixtures wake one room from the ceiling down.
+      // ---------- Dark rooms: an open hatch spills light inside; the room then flickers on as a whole.
       function smooth01(value) {
         const k = clamp(value, 0, 1);
         return k * k * (3 - 2 * k);
@@ -6232,42 +6241,41 @@
           room.lit = Math.min(1, room.litT);
         }
       }
-      // A softened ease sends one vertical light front down the wall as the overhead fixtures wake.
       function litCurve(k) {
         return smooth01(k);
       }
       const ROOM_WALL_TOP = 35;
       const ROOM_WALL_BOTTOM = FLOOR;
-      const ROOM_LIGHT_EDGE = 15;
-      function roomLightFront(progress) {
-        return -ROOM_LIGHT_EDGE + progress * (ROOM_WALL_BOTTOM + ROOM_LIGHT_EDGE * 2);
-      }
-      // Light falls from the ceiling: the illuminated area grows downward, never across the room.
-      function roomLightAt(index, y = (ROOM_WALL_TOP + ROOM_WALL_BOTTOM) / 2) {
+      // One shared value keeps the full room in step. The tiny, eased flutter avoids a hard strobe.
+      function roomLightAt(index) {
         const room = game.floor?.rooms[index];
         if (!room || room.lit >= 1) return 1;
         if (room.litT < 0) return 0;
-        const frontY = roomLightFront(litCurve(room.lit));
-        return smooth01((frontY - y + ROOM_LIGHT_EDGE) / (ROOM_LIGHT_EDGE * 2));
+        const progress = clamp(room.lit, 0, 1);
+        const envelope = Math.sin(progress * Math.PI);
+        const flutter = envelope * (
+          Math.sin(progress * Math.PI * 6) * .035 +
+          Math.sin(progress * Math.PI * 3 + .7) * .018
+        );
+        return progress >= 1 ? 1 : clamp(litCurve(progress) + flutter, 0, 1);
       }
-      function darknessAt(wx, y = (ROOM_WALL_TOP + ROOM_WALL_BOTTOM) / 2) {
+      function darknessAt(wx) {
         const f = game.floor;
         if (!f) return 0;
         const r = clamp(Math.floor(wx / ROOM_W), 0, FLOOR_ROOMS - 1);
-        return clamp(1 - roomLightAt(r, y), 0, 1);
+        return clamp(1 - roomLightAt(r), 0, 1);
       }
       function enemyDarkness(e) {
-        const bounds = enemyBox(e);
-        return darknessAt(e.x, bounds.y + bounds.h / 2);
+        return darknessAt(e.x);
       }
-      // Ceiling fixtures rise with the falling light front and settle with restrained shimmer.
+      // Fixtures follow the same soft room-wide fade, with only a barely perceptible settling shimmer.
       function fixtureLight(wx) {
         const r = clamp(Math.floor(wx / ROOM_W), 0, FLOOR_ROOMS - 1);
         const room = game.floor?.rooms[r];
-        const amount = roomLightAt(r, ROOM_WALL_TOP + 2);
+        const amount = roomLightAt(r);
         if (amount <= 0) return 0;
         const shimmer = room && room.litT >= 0 && room.lit < 1
-          ? .96 + .04 * Math.sin(visualTime * 2.4 + r * 1.7)
+          ? .985 + .015 * Math.sin(visualTime * 2.1 + r * 1.7)
           : 1;
         return amount * shimmer;
       }
@@ -6275,46 +6283,32 @@
         const f = game.floor;
         if (!f) return;
         const W = scene.width;
-        const verticalStops = [0, .08, .18, .3, .42, .54, .66, .78, .88, .96, 1];
         for (let r = 0; r < FLOOR_ROOMS; r++) {
           const room = f.rooms[r];
           if (room.lit >= 1) continue;
           const x0 = r * ROOM_W;
           const x1 = x0 + ROOM_W;
           if (x1 - cam < 0 || x0 - cam > W) continue;
-          const veil = g.createLinearGradient(0, ROOM_WALL_TOP, 0, ROOM_WALL_BOTTOM);
-          for (const stop of verticalStops) {
-            const y = ROOM_WALL_TOP + (ROOM_WALL_BOTTOM - ROOM_WALL_TOP) * stop;
-            const darkness = darknessAt(x0 + ROOM_W / 2, y);
-            veil.addColorStop(stop, `rgba(3, 6, 16, ${.84 * darkness})`);
-          }
+          const darkness = darknessAt(x0 + ROOM_W / 2);
           g.save();
-          g.fillStyle = veil;
-          // Keep the blackout strictly on the room wall: preserve the ceiling fixture and floor edge.
+          g.fillStyle = `rgba(3, 6, 16, ${.84 * darkness})`;
+          // Clip the blackout to the wall surface, leaving the ceiling and floor edges crisp.
           g.fillRect(x0 - cam, ROOM_WALL_TOP, ROOM_W, ROOM_WALL_BOTTOM - ROOM_WALL_TOP);
           g.restore();
 
-          // Ceiling strips cast tapered pools that lengthen down the wall as the room wakes.
-          if (room.litT >= 0 && room.lit < 1) {
-            const progress = litCurve(room.lit);
-            const frontY = roomLightFront(progress);
-            const beamBottom = clamp(frontY, ROOM_WALL_TOP, ROOM_WALL_BOTTOM);
-            const bloom = Math.sin(progress * Math.PI);
-            if (beamBottom > ROOM_WALL_TOP && bloom > .01) {
-              const depth = beamBottom - ROOM_WALL_TOP;
-              const spread = 12 + depth * .34;
+          // A cleared bulkhead leaves a quiet, tapered pool of light through its open doorway.
+          const previousRoom = f.rooms[r - 1];
+          if (previousRoom && previousRoom.gate.open) {
+            const spill = .12 * darknessAt(x0 + 72);
+            if (spill > .005) {
               g.save();
               g.globalCompositeOperation = 'lighter';
+              g.globalAlpha = spill;
+              fillPoly([[x0 - cam, ROOM_WALL_TOP], [x0 + 18 - cam, ROOM_WALL_TOP],
+                [x0 + 154 - cam, ROOM_WALL_BOTTOM], [x0 - cam, ROOM_WALL_BOTTOM]], T('#bfe3ee'));
               g.imageSmoothingEnabled = true;
-              for (let lampX = x0 + WALL_BAY / 2; lampX < x1; lampX += WALL_BAY) {
-                const sx = lampX - cam;
-                if (sx < -spread - 24 || sx > W + spread + 24) continue;
-                g.globalAlpha = .16 * bloom;
-                fillPoly([[sx - 5, ROOM_WALL_TOP], [sx + 5, ROOM_WALL_TOP],
-                  [sx + spread, beamBottom], [sx - spread, beamBottom]], T(DC.glow));
-                g.globalAlpha = .26 * bloom;
-                g.drawImage(lightSprite(T(DC.glow)), sx - spread, ROOM_WALL_TOP - 1, spread * 2, depth + 2);
-              }
+              g.globalAlpha = spill * .8;
+              g.drawImage(lightSprite(T('#bfe3ee')), x0 - cam - 24, FLOOR - 122, 176, 118);
               g.restore();
               g.imageSmoothingEnabled = false;
             }
@@ -8110,11 +8104,16 @@
         const acceleration = p.launchTime > 0 ? 220 : 1500;
         p.vx += clamp(move * PLAYER_SPEED - p.vx, -acceleration * dt, acceleration * dt);
         const aimLock = fire ? explicitAim() : null;
+        if (aimLock) {
+          const previousFace = p.face;
+          trackAim(p, aimLock);
+          if (p.launchTime === 0 && p.face !== previousFace) p.turn = 1;
+        }
         if (move && p.launchTime === 0 && p.face !== move && !aimLock) p.turn = 1;
         if (move && p.launchTime === 0 && !aimLock) p.face = move;
-        if (aimLock && p.launchTime === 0 && Math.abs(aimLock.x) > .2 && Math.sign(aimLock.x) !== p.face) {
-          p.face = Math.sign(aimLock.x);
-          p.turn = 1;
+        if (fire && !aimLock) {
+          p.aimX = p.face;
+          p.aimY = 0;
         }
         const prevX = p.x;
         if (p.dash) {
@@ -9099,11 +9098,13 @@
         const stride = run ? Math.sin(ph) * amp : air ? .4 : 0;
         const bob = run ? Math.round((1 - Math.abs(Math.cos(ph))) * 1.5 * amp) : 0;
         const aim = st?.aim || null;
+        const lookX = aim ? clamp(aim.x, -1, 1) : 0;
+        const lookY = aim ? clamp(aim.y, -1, 1) : 0;
         const hurt = !!st?.hurt;
         const [hw, hh] = P.head;
         const hipY = groundY - P.legs + (air ? -2 : 0) + (st?.landing ? 2 : 0);
         const torsoTop = hipY - P.torso;
-        const headTop = torsoTop - hh - 1;
+        const headTop = torsoTop - hh - 1 + Math.round(lookY * 1.35);
         const lean = run ? 2 : hurt ? -2 : 0;
         const idleBreath = !run && !air && Math.sin(t * 2.4) > .3 ? 1 : 0;
         const O = (rx, ry, w, h, c) => { rect(x + rx - 1, ry - 1 + bob, w + 2, h + 2, C.outline); };
@@ -9179,7 +9180,7 @@
         pixelLine(gx, gy, gx + Math.round(ax * 6), gy + Math.round(ay * 6), C.gun, 2);
         rect(gx + Math.round(ax * 6), gy + Math.round(ay * 6), 1, 1, C.glow);
         // Head: larger, with a jaw, brow, long eye, profile nose, level mouth, rosy cheek, blond mass.
-        const hx = tx + Math.round(tw / 2) - Math.round(hw / 2) + 1 + lean;
+        const hx = tx + Math.round(tw / 2) - Math.round(hw / 2) + 1 + lean + Math.round(lookX * 1.25);
         O(hx, headTop, hw, hh);
         R(hx, headTop, hw, hh, C.skin);
         R(hx + 1, headTop + hh, hw - 2, 1, C.skin);
@@ -9188,12 +9189,14 @@
         R(hx, headTop + 3, 1, hh - 3, C.skinShade);
         R(hx + 2, headTop + hh, hw - 4, 1, C.skinShade);
         const ey2 = headTop + Math.round(hh * .5);
+        const eyeX = aim ? Math.round(lookX * .65) : 0;
+        const eyeY = aim ? Math.round(lookY * .65) : 0;
         const blink = st ? st.blink : false;
-        R(hx + hw - 3, ey2 - 1, 3, 1, C.hairShade);
-        R(hx + hw - 3, ey2, 2, 1, blink ? C.skinShade : '#f8f4ee');
-        R(hx + hw - 2, ey2, 1, 1, blink ? C.skinShade : C.eye);
-        R(hx + hw - 1, ey2 + 1, 1, 1, C.skinShade);
-        R(hx + hw - 3, ey2 + 2, 1, 1, C.cheek);
+        R(hx + hw - 3 + eyeX, ey2 - 1 + eyeY, 3, 1, C.hairShade);
+        R(hx + hw - 3 + eyeX, ey2 + eyeY, 2, 1, blink ? C.skinShade : '#f8f4ee');
+        R(hx + hw - 2 + eyeX, ey2 + eyeY, 1, 1, blink ? C.skinShade : C.eye);
+        R(hx + hw - 1 + eyeX, ey2 + 1 + eyeY, 1, 1, C.skinShade);
+        R(hx + hw - 3 + eyeX, ey2 + 2 + eyeY, 1, 1, C.cheek);
         R(hx + hw - 3, headTop + hh - 2, 2, 1, C.skinShade);
         R(hx + 1, headTop + 1, hw - 3, 1, '#ffffff');
         // Hair: cap over the crown, mass down the back with a wave, light streak.
@@ -11325,7 +11328,7 @@
         if (game.floor) {
           const L = game.layout || SHIP_LAYOUT;
           for (const [kind, wx, y, room] of L.wall) {
-            if (!vis(wx) || darknessAt(wx, y + 8) > .5) continue;
+            if (!vis(wx) || darknessAt(wx) > .5) continue;
             if (kind === 'monitor') addLight(wx + 14, y + 8, 22, T(DC.glow), .22);
             else if (kind === 'terminal') addLight(wx + 8, y + 6, 14, T(DC.glow), .16);
             else if (kind === 'controlPanel') addLight(wx + 11, y + 8, 14, T(DC.glow), .1);
@@ -11334,12 +11337,12 @@
             else if (kind === 'junctionBox' && (t * 1.3 + wx * .07) % 4 < .22) addLight(wx + 16, y + 13, 16, '#ffe2a0', .55);
           }
           for (const [kind, wx] of L.floor) {
-            if (!vis(wx) || darknessAt(wx, FLOOR - 16) > .5) continue;
+            if (!vis(wx) || darknessAt(wx) > .5) continue;
             if (kind === 'console') addLight(wx + 11, FLOOR - 21, 16, T(DC.glow), .15);
             else if (kind === 'canister') addLight(wx + 6, FLOOR - 12, 11, T(DC.glow), .14);
             else if (kind === 'serverRack') addLight(wx + 12, FLOOR - 24, 12, T(DC.glow), .08);
           }
-          for (const [wx, ww] of L.windows) if (vis(wx, ww) && darknessAt(wx + ww / 2, 100) < .5) addLight(wx + ww / 2, 100, ww * .55, '#9fc4dd', .06);
+          for (const [wx, ww] of L.windows) if (vis(wx, ww) && darknessAt(wx + ww / 2) < .5) addLight(wx + ww / 2, 100, ww * .55, '#9fc4dd', .06);
           if (game.floor.rooms[FLOOR_ROOMS - 1].cleared) addLight(EXIT_X, FLOOR - 26, 38, T(DC.glow), .2 + .3 * game.floor.exitOpen);
           const spawnOpen = airlockOpen('spawn');
           if (spawnOpen > 0) addLight(SPAWN_X, FLOOR - 26, 44, '#cfe8f2', .4 * spawnOpen);
@@ -12909,9 +12912,11 @@
         const hipShift = Math.round(run * .6);
         const ux = Math.round(run * 2.2 + (launch ? 2 : 0) - p.turn * 1.5 - p.recoil - (hurtT > 0 ? 2 : 0));
         const uy = Math.round(p.landing * 2) + bob - breath;
-        const look = 0;
-        const hx = ux + Math.round(run * 1.6) + (hurtT > 0 ? -1 : 0) + (look < -.5 ? 1 : 0);
-        const hy = uy + (run > .5 ? 1 : 0) - Math.round(look * 1.6);
+        const aimOn = p.aim > .18 || p.muzzle > 0;
+        const aimLocalX = aimOn ? clamp(p.aimX * p.face, -1, 1) : 0;
+        const aimY = aimOn ? clamp(p.aimY, -1, 1) : 0;
+        const hx = ux + Math.round(run * 1.6) + (hurtT > 0 ? -1 : 0) + Math.round(aimLocalX * 1.25);
+        const hy = uy + (run > .5 ? 1 : 0) + Math.round(aimY * 1.6);
 
         // Cape: hangs from the back shoulder and shears with its spring.
         const cockpit = p.pose === 'cockpit';
@@ -13007,9 +13012,11 @@
         R(7 + hx, 4 + hy, 1, 1, RANGER.skinShade);
         R(11 + hx, 5 + hy, 1, 1, RANGER.skinShade);
         R(7 + hx, 7 + hy, 4, 1, RANGER.skinShade);
+        const eyeX = aimOn ? Math.round(aimLocalX * .65) : 0;
+        const eyeY = aimOn ? Math.round(aimY * .65) : 0;
         const blink = t % 3.6 < .12 || hurtT > 0;
-        R(10 + hx, 3 + hy, 1, 1, blink ? RANGER.skinShade : RANGER.eye);
-        R(10 + hx, 2 + hy, 2, 1, RANGER.hairShade);
+        R(10 + hx + eyeX, 3 + hy + eyeY, 1, 1, blink ? RANGER.skinShade : RANGER.eye);
+        R(10 + hx + eyeX, 2 + hy + eyeY, 2, 1, RANGER.hairShade);
         R(6 + hx, hy - 2, 5, 1, RANGER.hair);
         R(5 + hx, hy - 1, 7, 1, RANGER.hair);
         R(4 + hx, hy - 1, 1, 2, RANGER.hair);
@@ -13038,7 +13045,7 @@
           R(14 + ux, 13 + uy, 3, 1, RANGER.gold);
           return parts;
         }
-        if (p.aim > .18 || p.muzzle > 0) {
+        if (aimOn) {
           const ax = Math.abs(p.aimX);
           const ay = p.aimY;
           const handX = sx + ax * 4;
@@ -13099,7 +13106,7 @@
         if (HERO_MODEL === 'd') {
           // Model D: the 48px body, drawn at the hitbox's feet and flipped by facing.
           const aimOn = p.aim > .18 || p.muzzle > 0;
-          const aimDir = aimOn ? { x: Math.abs(p.aimX) < .05 && Math.abs(p.aimY) < .05 ? 1 : p.aimX * p.face, y: p.aimY } : null;
+          const aimDir = aimOn ? { x: p.aimX * p.face, y: p.aimY } : null;
           g.translate(x + p.w / 2, y + p.h);
           g.scale(p.face, 1);
           drawHeroCandidate(-8, 0, HERO_PROPS.real, 'idle', visualTime, {
