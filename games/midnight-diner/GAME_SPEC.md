@@ -2,7 +2,7 @@
 
 Guide: **HTML EII V16.4** (neo-retro production guide) — the preview URL is for play only,
 the artifact ships as a commit-pinned GitHub raw link with the file page as fallback
-Build: `0.1.0` (single `BUILD` constant in `src/10_core.js`; shown on the title screen)
+Build: `0.2.0` (single `BUILD` constant in `src/10_core.js`; shown on the title screen)
 Stage: **3/5 — Procedural Assets & Game Feel** (playable slice, art pass in progress)
 Working base: `games/midnight-diner/index.html` (generated from `src/` by `tools/build.mjs`)
 Status: playable prototype — one shift, endless guests, three stations, scoring, pause, game over.
@@ -24,10 +24,14 @@ Status: playable prototype — one shift, endless guests, three stations, scorin
 
 ## Controls
 - Walk: `W A S D` / left-half drag (touch)
-- Look: mouse drag / right-half drag / arrow keys
-- Cook & serve: hold `Space` or `E` / HOLD button (bottom-right)
+- Look: mouse or right-half drag, drag right turns right, drag up looks up; arrow keys turn and tilt
+- Cook & serve: hold `Space` or `E` / HOLD button (bottom-right, touch layouts)
 - Pause: `Esc` or `P`; `M` mutes; `Enter` confirms menus
-- Dev knobs: `?dev=1&speed=&patience=&spawn=&zone=&level=&touch=1&mute=1`
+- Portrait is blocked with a rotate gate (the game is landscape-only); START, RETRY, `Enter` and
+  the gate button all request fullscreen inside the gesture, and pause carries a FULLSCREEN toggle
+- Rendering: `PIXELS AUTO` (2x supersample when the display can show it), `1x`, or `2x`; the auto
+  mode drops back to 1x by itself if frames cannot hold, and the choice is remembered
+- Dev knobs: `?dev=1&speed=&patience=&spawn=&zone=&level=&sharp=0|1|2&touch=1&mute=1`
 
 ## Art direction
 - Neo-retro pixel 3D: 320×180 software framebuffer, nearest-neighbour upscale, hard edges
@@ -59,16 +63,18 @@ Status: playable prototype — one shift, endless guests, three stations, scorin
 - Planned: shift timer and closing-time ending, combo bonuses shown in-world, guest variety barks, classic-vs-new art toggle
 
 ## Layout
-- Framebuffer: 320x180 base, width adapts 232-448 to the window, letterboxed, nearest upscale
+- Framebuffer: 320x180 logical, width adapts 232-448 to the window, letterboxed, nearest upscale
+- Render scale: 1x (320x180) or 2x (640x360) supersampled; the HUD is drawn through helpers that
+  scale with it, so layout stays in logical pixels
 - Landscape first; portrait still plays and the title says to rotate
 - Touch: left half = walk stick, right half = look drag, HOLD button bottom-right
 
 ## Verification
-- `node tools/smoke.mjs` — 46 behaviour checks: world, render content, five screens, aisle
+- `node tools/smoke.mjs` — 48 behaviour checks: world, render content, five screens, aisle
   bounds, station focus/action/perfect/ruin/burn, tray limit, partial-order refusal,
   serving, scoring, streak, patience, game over, spawning, level-up, a full order loop,
   and a 16 ms render budget
 - `node tools/shots.mjs` — writes the PNG gallery in `.shots/` from the game's renderer
-- Measured here (Node VM, 320x180, 1378 quads): 3.5-5.1 ms per frame, no browser needed
+- Measured here (Node VM, 2064 quads): 5.2 ms/frame at 1x, 14.4 ms/frame at 2x
 - Still unverified: real-browser frame pacing, touch feel on a phone, the audio mix
 - Deliverable size: 127 KB, one file, zero network requests

@@ -35,7 +35,7 @@ const G = {
   levelPop: 0,
   lastResult: null,     // {text, color, t}
   stats: { perfect: 0, good: 0, ruined: 0, served: 0, angry: 0 },
-  settings: { music: 0.6, sfx: 0.85 },
+  settings: { music: 0.6, sfx: 0.85, sharp: 0 },   // sharp: 0 = auto, 1 or 2 = forced
   muted: false,
   dev: false,
   fps: 60,
@@ -294,13 +294,13 @@ function resolveAction(released) {
 function updatePlayer(dt) {
   // look
   if (IN.lookX || IN.lookY) {
-    P.yaw -= IN.lookX;
-    P.pitch = clamp(P.pitch - IN.lookY, -0.62, 0.55);
+    P.yaw += IN.lookX;                       // drag right -> turn right
+    P.pitch = clamp(P.pitch - IN.lookY, -0.62, 0.55);   // drag down -> look down
     IN.lookX = 0; IN.lookY = 0;
   }
   const K = IN.keys;
   // arrow keys turn the view (keyboard-only look), WASD walks
-  const turn = (K['arrowleft'] ? 1 : 0) - (K['arrowright'] ? 1 : 0);
+  const turn = (K['arrowright'] ? 1 : 0) - (K['arrowleft'] ? 1 : 0);
   const tilt = (K['arrowup'] ? 1 : 0) - (K['arrowdown'] ? 1 : 0);
   if (turn || tilt) {
     P.yaw += turn * 1.9 * dt;
@@ -554,6 +554,20 @@ function updateGame(dt) {
   buildSprites();
 }
 
+function saveSettings() {
+  try {
+    if (typeof localStorage !== 'undefined') localStorage.setItem('md_settings', JSON.stringify(G.settings));
+  } catch (e) {}
+}
+function loadSettings() {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    const raw = localStorage.getItem('md_settings');
+    if (!raw) return;
+    const o = JSON.parse(raw);
+    for (const k of Object.keys(G.settings)) if (typeof o[k] === 'number') G.settings[k] = o[k];
+  } catch (e) {}
+}
 function saveBest(v) {
   try { if (typeof localStorage !== 'undefined') localStorage.setItem('md_best', String(v)); } catch (e) {}
 }

@@ -2,6 +2,7 @@
 // Runs the shipped index.html inside a Node VM with a stub DOM, drives the real
 // update loop, and asserts game rules + render sanity. No browser required.
 //   node tools/smoke.mjs
+import fs from 'node:fs';
 import { loadGame } from './render.mjs';
 
 let pass = 0, fail = 0;
@@ -11,6 +12,9 @@ function ok(name, cond, extra = '') {
   else { fail++; failures.push(name + (extra ? ' — ' + extra : '')); console.log(`  FAIL  ${name} ${extra}`); }
 }
 function near(a, b, tol = 0.001) { return Math.abs(a - b) <= tol; }
+function info(msg) { console.log('  info  ' + msg); }
+
+const PAGE = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 
 function boot() {
   const g = loadGame();
@@ -271,15 +275,62 @@ console.log('\nMIDNIGHT DINER — smoke tests\n');
   }
 }
 
+// ------------------------------------------------------- look direction ----
+{
+  const { MD, P, IN } = boot();
+  P.yaw = 0;
+  IN.lookX = 0.25; IN.lookY = 0;
+  MD.update(1 / 60);
+  ok('dragging right turns right', P.yaw > 0, `yaw ${P.yaw.toFixed(3)}`);
+
+  P.yaw = 0; P.pitch = 0;
+  IN.lookY = 0.25; IN.lookX = 0;
+  MD.update(1 / 60);
+  ok('dragging down looks down', P.pitch < 0, `pitch ${P.pitch.toFixed(3)}`);
+
+  P.yaw = 0; P.pitch = 0;
+  IN.keys['arrowright'] = true;
+  step(MD, 0.3);
+  IN.keys['arrowright'] = false;
+  ok('right arrow turns right', P.yaw > 0.2, `yaw ${P.yaw.toFixed(3)}`);
+
+  P.yaw = 0;
+  IN.keys['arrowleft'] = true;
+  step(MD, 0.3);
+  IN.keys['arrowleft'] = false;
+  ok('left arrow turns left', P.yaw < -0.2, `yaw ${P.yaw.toFixed(3)}`);
+}
+
+// --------------------------------------------------- landscape / delivery ----
+{
+  const { MD } = boot();
+  MD.setSharp(2);
+  ok('sharp mode keeps the logical layout size', MD.REN.W === 320 && MD.REN.RW === 640, `${MD.REN.RW}x${MD.REN.RH}`);
+  MD.setSharp(1);
+  ok('pixel mode returns to 1x', MD.REN.RW === 320, `${MD.REN.RW}x${MD.REN.RH}`);
+  ok('the page ships a landscape gate', /id="rotate"/.test(PAGE), 'no #rotate element');
+  ok('the page ships a boot-failure report', /id="boot-msg"/.test(PAGE), 'no #boot-msg element');
+}
+
 // -------------------------------------------------------------- perf-ish ----
 {
   const { MD, REN, G } = boot();
   G.spawnT = 999;
-  const t0 = process.hrtime.bigint();
+  MD.setSharp(1);
+  for (let i = 0; i < 8; i++) MD.renderFrame();
+  let t0 = process.hrtime.bigint();
   for (let i = 0; i < 60; i++) MD.renderFrame();
-  const ms = Number(process.hrtime.bigint() - t0) / 1e6 / 60;
-  ok('render budget under 16ms/frame (software, node)', ms < 16, `${ms.toFixed(2)} ms/frame`);
-  console.log(`  info  ${REN.geo.length} quads, ${REN.W}x${REN.H}, ${ms.toFixed(2)} ms/frame in node`);
+  const ms1 = Number(process.hrtime.bigint() - t0) / 1e6 / 60;
+  ok('render budget under 16ms/frame at 1x', ms1 < 16, `${ms1.toFixed(2)} ms/frame @ ${REN.RW}x${REN.RH}`);
+  ok('1x renders logical pixels', REN.RW === REN.W && REN.RH === REN.H, `${REN.RW}x${REN.RH}`);
+  MD.setSharp(2);
+  ok('sharp mode doubles the render resolution', REN.RW === REN.W * 2 && REN.RH === REN.H * 2, `${REN.RW}x${REN.RH}`);
+  for (let i = 0; i < 6; i++) MD.renderFrame();
+  t0 = process.hrtime.bigint();
+  for (let i = 0; i < 40; i++) MD.renderFrame();
+  const ms2 = Number(process.hrtime.bigint() - t0) / 1e6 / 40;
+  info(`sharp 2x render: ${ms2.toFixed(2)} ms/frame`);
+  console.log(`  info  ${REN.geo.length} quads, ${REN.W}x${REN.H} logical, ${ms1.toFixed(2)} ms/frame at 1x`);
 }
 
 console.log(`\n${pass} passed, ${fail} failed\n`);

@@ -118,7 +118,7 @@ export function shot(game, name, cam, opts = {}) {
   if (game.__MD.prepareShot) game.__MD.prepareShot(opts);
   game.__MD.renderFrame();
   const file = path.join(outDir, name + '.png');
-  const bytes = writePNG(file, REN.W, REN.H, new Uint8Array(REN.fb.buffer), opts.scale || 3);
+  const bytes = writePNG(file, REN.RW, REN.RH, new Uint8Array(REN.fb.buffer), opts.scale || 3);
   console.log(`  ${name}.png  ${REN.W}x${REN.H}  ${(bytes / 1024).toFixed(0)} KB`);
   return file;
 }

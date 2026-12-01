@@ -24,10 +24,29 @@
   #boot button{margin-top:6px;padding:10px 18px;border:1px solid #f2c14e;border-radius:6px;
     background:#1a2130;color:#ffe6a8;font:inherit;cursor:pointer}
   #boot small{color:#8c96ab}
+  /* landscape gate: the game is portrait-hostile by design */
+  #rotate{position:fixed;inset:0;display:flex;flex-direction:column;gap:14px;
+    align-items:center;justify-content:center;padding:24px;text-align:center;
+    background:#07080c;color:#e8dcc4;font:14px/1.5 ui-monospace,Menlo,Consolas,monospace;z-index:12}
+  #rotate[hidden]{display:none}
+  #rotate .dial{width:64px;height:64px;border:3px solid #f2c14e;border-radius:10px;
+    animation:tilt 2.4s ease-in-out infinite}
+  @keyframes tilt{0%,45%{transform:rotate(0)}55%,100%{transform:rotate(-90deg)}}
+  #rotate h1{margin:0;font:600 15px/1.3 ui-monospace,Menlo,Consolas,monospace;
+    color:#ffd9a0;letter-spacing:.1em}
+  #rotate p{margin:0;color:#9aa6bd;font-size:12px}
+  #rotate button{padding:11px 20px;border:1px solid #f2c14e;border-radius:6px;
+    background:#1a2130;color:#ffe6a8;font:inherit;cursor:pointer}
 </style>
 </head>
 <body>
 <canvas id="game" width="320" height="180"></canvas>
+<div id="rotate" hidden>
+  <div class="dial"></div>
+  <h1>ROTATE TO LANDSCAPE</h1>
+  <p>MIDNIGHT DINER runs wide. Turn your device sideways to play.</p>
+  <button type="button" id="rotate-fs">GO FULLSCREEN</button>
+</div>
 <div id="boot" hidden>
   <h1>MIDNIGHT DINER DID NOT START</h1>
   <pre id="boot-msg"></pre>
@@ -40,7 +59,7 @@
 // ---------------------------------------------------------------------------
 // MIDNIGHT DINER — core: build id, math, color, bitmap font, pixel helpers
 // ---------------------------------------------------------------------------
-const BUILD = '0.1.0';
+const BUILD = '0.2.0';
 const GAME_TITLE = 'MIDNIGHT DINER';
 
 // ---------------------------------------------------------------- math ----
@@ -755,7 +774,9 @@ const NEAR = 0.07;
 const FOG_HEX = 0x0d1018;
 
 const REN = {
-  W: 320, H: 180, f: 190,
+  W: 320, H: 180,               // logical (layout) size: the HUD and all game code use this
+  RW: 320, RH: 180, S: 1,       // render size = logical * S (S=2 supersamples for sharpness)
+  f: 190,
   fb: null, img: null, zb: null, vig: null,
   cam: { x: 0, y: 1.6, z: -6.2, yaw: 0, pitch: 0.0 },
   geo: [],          // static world quads
@@ -775,25 +796,28 @@ let CFX = 0, CFY = 0, CFZ = 1;
 const FOG_R = FOG_HEX & 255, FOG_G = (FOG_HEX >> 8) & 255, FOG_B = (FOG_HEX >> 16) & 255;
 const FOG_NEAR = 6.5, FOG_FAR = 24;
 
-function renResize(W, H) {
-  REN.W = W; REN.H = H;
-  REN.f = H * 1.06;                       // ~52 deg vertical fov
-  REN.img = { width: W, height: H, data: null };
+function renResize(W, H, S) {
+  S = Math.max(1, Math.min(3, Math.round(S || 1)));
+  REN.W = W; REN.H = H; REN.S = S;
+  REN.RW = W * S; REN.RH = H * S;
+  REN.f = REN.RH * 1.06;                  // same ~52 deg vertical fov at any scale
+  REN.img = { width: REN.RW, height: REN.RH, data: null };
   if (typeof document !== 'undefined') {
     const tmp = document.createElement('canvas');
-    tmp.width = W; tmp.height = H;
-    REN.img = tmp.getContext('2d').createImageData(W, H);
+    tmp.width = REN.RW; tmp.height = REN.RH;
+    REN.img = tmp.getContext('2d').createImageData(REN.RW, REN.RH);
   }
-  if (!REN.img.data) REN.img.data = new Uint8ClampedArray(W * H * 4);
+  if (!REN.img.data) REN.img.data = new Uint8ClampedArray(REN.RW * REN.RH * 4);
   REN.fb = new Uint32Array(REN.img.data.buffer);
-  REN.zb = new Float32Array(W * H);
-  REN.hud = { w: W, h: H, d: REN.fb };
-  // vignette table
-  const vig = new Float32Array(W * H);
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    const dx = (x - W / 2) / (W / 2), dy = (y - H / 2) / (H / 2);
+  REN.zb = new Float32Array(REN.RW * REN.RH);
+  REN.hud = { w: REN.RW, h: REN.RH, d: REN.fb };
+  // vignette table, in render pixels
+  const RW = REN.RW, RH = REN.RH;
+  const vig = new Float32Array(RW * RH);
+  for (let y = 0; y < RH; y++) for (let x = 0; x < RW; x++) {
+    const dx = (x - RW / 2) / (RW / 2), dy = (y - RH / 2) / (RH / 2);
     const d = Math.sqrt(dx * dx * 0.82 + dy * dy);
-    vig[y * W + x] = clamp(1.04 - Math.pow(clamp(d, 0, 1.6), 2.1) * 0.34, 0.5, 1.04);
+    vig[y * RW + x] = clamp(1.04 - Math.pow(clamp(d, 0, 1.6), 2.1) * 0.34, 0.5, 1.04);
   }
   REN.vig = vig;
 }
@@ -952,12 +976,12 @@ function rasterTri(ax, ay, aiw, auw, avw, bx2, by2, biw, buw, bvw, cx2, cy2, ciw
   if (area > -0.0001 && area < 0.0001) return;
   const inv = 1 / area;
   const minX = Math.max(0, Math.floor(Math.min(ax, bx2, cx2)));
-  const maxX = Math.min(REN.W - 1, Math.ceil(Math.max(ax, bx2, cx2)));
+  const maxX = Math.min(REN.RW - 1, Math.ceil(Math.max(ax, bx2, cx2)));
   const minY = Math.max(0, Math.floor(Math.min(ay, by2, cy2)));
-  const maxY = Math.min(REN.H - 1, Math.ceil(Math.max(ay, by2, cy2)));
+  const maxY = Math.min(REN.RH - 1, Math.ceil(Math.max(ay, by2, cy2)));
   if (minX > maxX || minY > maxY) return;
 
-  const fb = REN.fb, zb = REN.zb, W = REN.W;
+  const fb = REN.fb, zb = REN.zb, W = REN.RW;
   const mip = tex && tex.mips ? tex.mips[lev] : tex;
   const tw = mip ? mip.w : 0, th = mip ? mip.h : 0, td = mip ? mip.d : null;
   const twm = tw - 1, thm = th - 1;
@@ -1009,11 +1033,11 @@ function rasterTriSpr(ax, ay, aiw, auw, avw, bx2, by2, biw, buw, bvw, cx2, cy2, 
   if (area > -0.0001 && area < 0.0001) return;
   const inv = 1 / area;
   const minX = Math.max(0, Math.floor(Math.min(ax, bx2, cx2)));
-  const maxX = Math.min(REN.W - 1, Math.ceil(Math.max(ax, bx2, cx2)));
+  const maxX = Math.min(REN.RW - 1, Math.ceil(Math.max(ax, bx2, cx2)));
   const minY = Math.max(0, Math.floor(Math.min(ay, by2, cy2)));
-  const maxY = Math.min(REN.H - 1, Math.ceil(Math.max(ay, by2, cy2)));
+  const maxY = Math.min(REN.RH - 1, Math.ceil(Math.max(ay, by2, cy2)));
   if (minX > maxX || minY > maxY) return;
-  const fb = REN.fb, zb = REN.zb, W = REN.W;
+  const fb = REN.fb, zb = REN.zb, W = REN.RW;
   const tw = tex.w, th = tex.h, td = tex.d, twm = tw - 1, thm = th - 1;
   const tr = (tint >> 16) & 255, tg = (tint >> 8) & 255, tb = tint & 255;
   const am = alpha === undefined ? 1 : alpha;
@@ -1096,8 +1120,8 @@ function clipNear(n) {
   return m;
 }
 
-const FOCAL_HALF_W = () => REN.W * 0.5;
-const FOCAL_HALF_H = () => REN.H * 0.5;
+const FOCAL_HALF_W = () => REN.RW * 0.5;
+const FOCAL_HALF_H = () => REN.RH * 0.5;
 
 function drawQuadGeo(q) {
   if (q.cull) {
@@ -1128,7 +1152,7 @@ function drawQuadGeo(q) {
       if (x < mnx) mnx = x; else if (x > mxx) mxx = x;
       if (y < mny) mny = y; else if (y > mxy) mxy = y;
     }
-    if (mxx < 0 || mnx > REN.W || mxy < 0 || mny > REN.H) return;
+    if (mxx < 0 || mnx > REN.RW || mxy < 0 || mny > REN.RH) return;
   }
   const lev = q.t ? pickLevel(q.t, _suw[0] / _siw[0], _svw[0] / _siw[0], _suw[1] / _siw[1], _svw[1] / _siw[1],
     _suw[2] / _siw[2], _svw[2] / _siw[2], _sx[0], _sy[0], _sx[1], _sy[1], _sx[2], _sy[2]) : 0;
@@ -1221,6 +1245,8 @@ function postProcess() {
 // ------------------------------------------------------------------ HUD ----
 // The HUD draws into the same framebuffer after post, so it stays crisp.
 function hRect(x, y, w, h, hex, alpha) {
+  const k = REN.S;
+  if (k !== 1) { x *= k; y *= k; w *= k; h *= k; }
   const buf = REN.hud;
   if (alpha === undefined || alpha >= 1) { bRect(buf, x, y, w, h, C(hex)); return; }
   // manual alpha rect
@@ -1236,9 +1262,13 @@ function hRect(x, y, w, h, hex, alpha) {
       | ((dr + ((c & 255) - dr) * a) | 0)) >>> 0;
   }
 }
-function hFrame(x, y, w, h, hex) { bFrame(REN.hud, x, y, w, h, C(hex)); }
+function hFrame(x, y, w, h, hex) {
+  const k = REN.S;
+  bFrame(REN.hud, Math.round(x * k), Math.round(y * k), Math.round(w * k), Math.round(h * k), C(hex));
+}
 function hText(str, x, y, scale, hex, shadow = true) {
-  drawText(REN.hud, str, x, y, scale, C(hex), shadow ? {} : { shadow: 0 });
+  const k = REN.S;
+  drawText(REN.hud, str, Math.round(x * k), Math.round(y * k), scale * k, C(hex), shadow ? {} : { shadow: 0 });
 }
 function hTextC(str, cx, y, scale, hex, shadow = true) {
   hText(str, Math.round(cx - textWidth(str, scale) / 2), y, scale, hex, shadow);
@@ -1247,6 +1277,8 @@ function hTextR(str, rx, y, scale, hex, shadow = true) {
   hText(str, Math.round(rx - textWidth(str, scale)), y, scale, hex, shadow);
 }
 function hSprite(tex, x, y, scale = 1, alpha = 1) {
+  const k = REN.S;
+  x *= k; y *= k; scale = scale * k;
   const buf = REN.hud;
   for (let sy = 0; sy < tex.h; sy++) for (let sx = 0; sx < tex.w; sx++) {
     const c = tex.d[sy * tex.w + sx];
@@ -1815,7 +1847,7 @@ const G = {
   levelPop: 0,
   lastResult: null,     // {text, color, t}
   stats: { perfect: 0, good: 0, ruined: 0, served: 0, angry: 0 },
-  settings: { music: 0.6, sfx: 0.85 },
+  settings: { music: 0.6, sfx: 0.85, sharp: 0 },   // sharp: 0 = auto, 1 or 2 = forced
   muted: false,
   dev: false,
   fps: 60,
@@ -2074,13 +2106,13 @@ function resolveAction(released) {
 function updatePlayer(dt) {
   // look
   if (IN.lookX || IN.lookY) {
-    P.yaw -= IN.lookX;
-    P.pitch = clamp(P.pitch - IN.lookY, -0.62, 0.55);
+    P.yaw += IN.lookX;                       // drag right -> turn right
+    P.pitch = clamp(P.pitch - IN.lookY, -0.62, 0.55);   // drag down -> look down
     IN.lookX = 0; IN.lookY = 0;
   }
   const K = IN.keys;
   // arrow keys turn the view (keyboard-only look), WASD walks
-  const turn = (K['arrowleft'] ? 1 : 0) - (K['arrowright'] ? 1 : 0);
+  const turn = (K['arrowright'] ? 1 : 0) - (K['arrowleft'] ? 1 : 0);
   const tilt = (K['arrowup'] ? 1 : 0) - (K['arrowdown'] ? 1 : 0);
   if (turn || tilt) {
     P.yaw += turn * 1.9 * dt;
@@ -2334,6 +2366,20 @@ function updateGame(dt) {
   buildSprites();
 }
 
+function saveSettings() {
+  try {
+    if (typeof localStorage !== 'undefined') localStorage.setItem('md_settings', JSON.stringify(G.settings));
+  } catch (e) {}
+}
+function loadSettings() {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    const raw = localStorage.getItem('md_settings');
+    if (!raw) return;
+    const o = JSON.parse(raw);
+    for (const k of Object.keys(G.settings)) if (typeof o[k] === 'number') G.settings[k] = o[k];
+  } catch (e) {}
+}
 function saveBest(v) {
   try { if (typeof localStorage !== 'undefined') localStorage.setItem('md_best', String(v)); } catch (e) {}
 }
@@ -2584,8 +2630,10 @@ function button(id, x, y, w, h, label, opts = {}) {
   const hi = opts.tone === 'mark' ? 0x5f3149 : opts.tone === 'alt' ? 0x26344a : 0x2a3850;
   panel(x, y, w, h, { fill: act ? 0x0d1118 : hov || foc ? hi : base, edge: hov || foc ? 0xf2c14e : 0x4a566e, alpha: 1, light: true });
   if (act) hRect(x + 1, y + 1, w - 2, h - 2, 0x000000, 0.18);
-  const ty = y + Math.round((h - 7 * 2) / 2) - 1;
-  hTextC(label, x + w / 2, ty, 2, act ? 0xf7d98a : 0xf1e0bd);
+  let sc = 2;
+  while (sc > 1 && textWidth(label, sc) > w - 10) sc--;
+  const ty = y + Math.round((h - 7 * sc) / 2) - 1;
+  hTextC(label, x + w / 2, ty, sc, act ? 0xf7d98a : 0xf1e0bd);
   return UI.clickedId === id;
 }
 
@@ -2782,17 +2830,28 @@ function drawHowTo() {
 
 function drawPause() {
   const W = REN.W, H = REN.H;
-  hRect(0, 0, W, H, 0x05070c, 0.72);
-  const pw = Math.min(180, W - 40), px = Math.round((W - pw) / 2);
-  const py = 22, ph = 140;
-  panel(px, py, pw, ph, { fill: 0x11161f, edge: 0x4a566e, alpha: 0.96, light: true });
-  hTextC('PAUSED', W / 2, py + 8, 2, 0xffd9a0);
-  hTextC('$' + G.score + '  -  LV ' + G.level, W / 2, py + 26, 1, 0x9aa6bd);
-  const bw = pw - 24, bx = px + 12;
-  if (button('resume', bx, py + 40, bw, 18, 'RESUME')) { G.mode = 'play'; SFX.ui(); }
-  if (button('howto2', bx, py + 62, bw, 18, 'HOW TO PLAY')) { G.returnTo = 'pause'; G.mode = 'howto'; SFX.ui(); }
-  if (button('sound2', bx, py + 84, bw, 18, G.muted ? 'SOUND OFF' : 'SOUND ON')) toggleMute();
-  if (button('quit', bx, py + 106, bw, 16, 'QUIT TO TITLE')) { G.mode = 'title'; resetShift(); SFX.uiBack(); }
+  hRect(0, 0, W, H, 0x05070c, 0.74);
+  const pw = Math.min(212, W - 24), px = Math.round((W - pw) / 2);
+  const py = 8, ph = 164;
+  panel(px, py, pw, ph, { fill: 0x11161f, edge: 0x4a566e, alpha: 0.97, light: true });
+  hTextC('PAUSED', W / 2, py + 5, 2, 0xffd9a0);
+  hTextC('$' + G.score + '  -  LV ' + G.level, W / 2, py + 22, 1, 0x9aa6bd);
+
+  const bw = pw - 16, bx = px + 8;
+  if (button('resume', bx, py + 34, bw, 18, 'RESUME')) { G.mode = 'play'; SFX.ui(); }
+  if (button('howto2', bx, py + 54, bw, 18, 'HOW TO PLAY')) { G.returnTo = 'pause'; G.mode = 'howto'; SFX.ui(); }
+  if (button('sound2', bx, py + 74, bw, 18, G.muted ? 'SOUND OFF' : 'SOUND ON')) toggleMute();
+  const fsOn = !!(typeof document !== 'undefined' && (document.fullscreenElement || document.webkitFullscreenElement));
+  if (button('full', bx, py + 94, bw, 18, fsOn ? 'FULLSCREEN ON' : 'FULLSCREEN OFF')) toggleFull();
+  const sharpName = G.settings.sharp === 0 ? 'AUTO' : G.settings.sharp + 'X';
+  if (button('sharp', bx, py + 114, bw, 18, 'PIXELS ' + sharpName)) {
+    G.settings.sharp = G.settings.sharp === 0 ? 1 : G.settings.sharp === 1 ? 2 : 0;
+    layout(); saveSettings(); SFX.ui();
+  }
+  if (button('quit', bx, py + 134, bw, 17, 'QUIT TO TITLE')) {
+    G.mode = 'title'; resetShift(); SFX.uiBack();
+  }
+  hTextC('ESC RESUME   M MUTE', W / 2, py + ph - 9, 1, 0x5d6a80, false);
 }
 
 function drawOver() {
@@ -2872,14 +2931,20 @@ function layout() {
   const aspect = clamp(winW / Math.max(1, winH), 0.45, 3.6);
   const H = 180;
   const W = clamp(Math.round(H * aspect), 232, 452);
-  if (REN.W !== W || REN.H !== H || !REN.fb) renResize(W, H);
+  // Sharpness: render 2x the logical pixels when the display can actually show
+  // them (a big window), so a fullscreen picture is crisp instead of blocky.
+  const fit = Math.min(winW / W, winH / H);
+  let S = G.settings.sharp | 0;
+  if (!S) S = (fit >= 2.4 && winW * winH > 380000) ? 2 : 1;
+  if (APP.sharpCap && S > APP.sharpCap) S = APP.sharpCap;
+  if (REN.W !== W || REN.H !== H || REN.S !== S || !REN.fb) renResize(W, H, S);
   if (APP.canvas) {
-    APP.canvas.width = W;
-    APP.canvas.height = H;
-    const s = Math.min(winW / W, winH / H);
+    APP.canvas.width = REN.RW;
+    APP.canvas.height = REN.RH;
+    const s = Math.min(winW / REN.RW, winH / REN.RH);
     APP.scale = s;
-    APP.canvas.style.width = Math.floor(W * s) + 'px';
-    APP.canvas.style.height = Math.floor(H * s) + 'px';
+    APP.canvas.style.width = Math.floor(REN.RW * s) + 'px';
+    APP.canvas.style.height = Math.floor(REN.RH * s) + 'px';
   }
 }
 
@@ -2897,6 +2962,12 @@ function frame(now) {
   const dt = Math.min(0.05, (now - APP.last) / 1000 || 0.016);
   APP.last = now;
   APP.fpsSmooth = APP.fpsSmooth * 0.92 + (1 / Math.max(0.0001, dt)) * 0.08;
+  if (APP.portraitBlock) { requestAnimationFrame(frame); return; }   // gated: freeze the sim
+  // adaptive sharpness: if supersampling cannot hold the frame, drop back to 1x once
+  if (REN.S > 1 && !G.settings.sharp) {
+    APP.slowFrames = (dt > 0.021) ? (APP.slowFrames | 0) + 1 : Math.max(0, (APP.slowFrames | 0) - 1);
+    if (APP.slowFrames > 30) { APP.sharpCap = 1; APP.slowFrames = 0; layout(); }
+  }
   updateGame(dt);
   renderFrame();
   present();
@@ -2947,7 +3018,7 @@ function onKeyDown(e) {
   if (k === 'p') togglePause();
   if (k === 'm') toggleMute();
   if (k === 'enter') {
-    if (G.mode === 'title' || G.mode === 'over') startFromMenu();
+    if (G.mode === 'title' || G.mode === 'over') { requestFull(); startFromMenu(); }
     else if (G.mode === 'howto') { G.mode = G.returnTo || 'title'; G.returnTo = null; }
     else if (G.mode === 'pause') G.mode = 'play';
   }
@@ -3030,7 +3101,11 @@ function onPointerUp(e) {
   UI.pointer.down = false;
   if (inMenus()) {
     const p = toLogical(e.clientX, e.clientY);
-    if (UI.pressId && uiHit(p.x, p.y) === UI.pressId) UI.clickedId = UI.pressId;
+    if (UI.pressId && uiHit(p.x, p.y) === UI.pressId) {
+      UI.clickedId = UI.pressId;
+      // fullscreen has to be asked for inside the gesture itself
+      if (UI.pressId === 'play' || UI.pressId === 'retry') requestFull();
+    }
     UI.pressId = null;
     return;
   }
@@ -3061,6 +3136,7 @@ function parseKnobs() {
   num('spawn', KNOBS, 'spawn');
   num('zone', KNOBS, 'zone');
   num('level', KNOBS, 'startLevel');
+  num('sharp', G.settings, 'sharp');
   if (q.has('mute')) G.muted = true;
 }
 
@@ -3074,6 +3150,57 @@ function initTitleGuests() {
   });
   G.customers.push(mk(-1.75, 0, ['burger', 'drink']));
   G.customers.push(mk(1.95, 3, ['fries']));
+}
+
+// ------------------------------------------------- landscape, fullscreen ----
+function isPortraitNow() {
+  if (typeof window === 'undefined') return false;
+  return window.innerHeight > window.innerWidth * 1.02;
+}
+
+// The game is landscape-only: block play in portrait rather than squeeze it.
+function applyOrientationGate() {
+  if (typeof document === 'undefined') return;
+  const gate = document.getElementById('rotate');
+  const blocked = isPortraitNow();
+  APP.portraitBlock = blocked;
+  if (gate) gate.hidden = !blocked;
+  if (blocked && G.mode === 'play') {
+    G.mode = 'pause';
+    IN.hold = false;
+    try { SFX.stopAction(); } catch (e) {}
+  }
+}
+
+// Fullscreen must be requested inside a user gesture; every start tap asks for it.
+function requestFull() {
+  if (typeof document === 'undefined') return;
+  const el = document.documentElement;
+  const fn = el.requestFullscreen || el.webkitRequestFullscreen || el.msRequestFullscreen;
+  if (fn) {
+    try {
+      const p = fn.call(el, { navigationUI: 'hide' });
+      if (p && p.catch) p.catch(() => {});
+    } catch (e) {}
+  }
+  // Android/Chrome can also pin the orientation while fullscreen.
+  try {
+    const so = (typeof screen !== 'undefined') && screen.orientation;
+    if (so && so.lock) { const q = so.lock('landscape'); if (q && q.catch) q.catch(() => {}); }
+  } catch (e) {}
+}
+
+function exitFull() {
+  if (typeof document === 'undefined') return;
+  const fn = document.exitFullscreen || document.webkitExitFullscreen;
+  if (typeof document.fullscreenElement === 'undefined' && !document.webkitFullscreenElement) return;
+  if (!document.fullscreenElement && !document.webkitFullscreenElement) return;
+  try { const p = fn && fn.call(document); if (p && p.catch) p.catch(() => {}); } catch (e) {}
+}
+
+function toggleFull() {
+  if (typeof document !== 'undefined' && (document.fullscreenElement || document.webkitFullscreenElement)) exitFull();
+  else requestFull();
 }
 
 // Failure is reported in plain HTML so it is visible even if the canvas dies.
@@ -3092,6 +3219,7 @@ function init() {
   buildWorld();
   REN.staticSprites = REN.sprites.length;
   G.best = loadBest();
+  loadSettings();
   parseKnobs();
   G.mode = 'title';
   initTitleGuests();
@@ -3116,10 +3244,15 @@ if (!HEADLESS) {
   cv.addEventListener('contextmenu', (e) => e.preventDefault());
   window.addEventListener('blur', onBlur);
   document.addEventListener('visibilitychange', () => { if (document.hidden) onBlur(); });
-  window.addEventListener('resize', () => layout());
-  window.addEventListener('orientationchange', () => setTimeout(layout, 120));
+  window.addEventListener('resize', () => { layout(); applyOrientationGate(); });
+  window.addEventListener('orientationchange', () => setTimeout(() => { layout(); applyOrientationGate(); }, 120));
+  document.addEventListener('fullscreenchange', () => { layout(); applyOrientationGate(); });
+  document.addEventListener('webkitfullscreenchange', () => { layout(); applyOrientationGate(); });
+  const rotBtn = document.getElementById('rotate-fs');
+  if (rotBtn) rotBtn.addEventListener('click', () => { requestFull(); applyOrientationGate(); });
   try {
     init();
+    applyOrientationGate();
   } catch (err) {
     bootFail((err && err.stack) || err);
   }
@@ -3130,6 +3263,9 @@ const API = {
   REN, APP, G, P, IN, KNOBS, UI, TEX, PAL, ICON, STATIONS, SLOTS, ROOM, COUNTER,
   layout, renderFrame, startLoop, buildWorld, startGame, resetShift,
   setTouch: (v) => { TOUCH = !!v; },
+  setSharp: (v) => { G.settings.sharp = v | 0; layout(); },
+  requestFull, toggleFull, applyOrientationGate,
+  renResize,
   update: (dt) => updateGame(dt),
   setCam(x, y, z, yaw, pitch) { REN.cam.x = x; REN.cam.y = y; REN.cam.z = z; REN.cam.yaw = yaw; REN.cam.pitch = pitch; },
   prepareShot(opts = {}) {

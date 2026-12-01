@@ -20,7 +20,13 @@ node tools/serve.mjs 8099     # no-cache, serves the game on every path
 | Look | mouse drag / arrow keys | drag the right half |
 | Cook / serve | hold `Space` or `E` | HOLD button |
 | Pause | `Esc` / `P` | pause button in the menu flow |
+| Fullscreen | START / pause menu | START / rotate gate |
 | Mute | `M` | SOUND ON/OFF button |
+
+The game is landscape-only: in portrait it shows a rotate gate instead of a squeezed view. START
+asks for fullscreen (the browser only allows that from a tap), and the pause menu can toggle it.
+`PIXELS AUTO` supersamples to 2x when the display is large enough and drops back to 1x on its own
+if frames cannot hold; pick `1x`/`2x` in the pause menu to override.
 
 Hold a station and release when the needle is inside the green band. Perfect
 timing pays more and keeps the streak alive. Three angry guests close the shift.

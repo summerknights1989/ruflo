@@ -24,14 +24,20 @@ function layout() {
   const aspect = clamp(winW / Math.max(1, winH), 0.45, 3.6);
   const H = 180;
   const W = clamp(Math.round(H * aspect), 232, 452);
-  if (REN.W !== W || REN.H !== H || !REN.fb) renResize(W, H);
+  // Sharpness: render 2x the logical pixels when the display can actually show
+  // them (a big window), so a fullscreen picture is crisp instead of blocky.
+  const fit = Math.min(winW / W, winH / H);
+  let S = G.settings.sharp | 0;
+  if (!S) S = (fit >= 2.4 && winW * winH > 380000) ? 2 : 1;
+  if (APP.sharpCap && S > APP.sharpCap) S = APP.sharpCap;
+  if (REN.W !== W || REN.H !== H || REN.S !== S || !REN.fb) renResize(W, H, S);
   if (APP.canvas) {
-    APP.canvas.width = W;
-    APP.canvas.height = H;
-    const s = Math.min(winW / W, winH / H);
+    APP.canvas.width = REN.RW;
+    APP.canvas.height = REN.RH;
+    const s = Math.min(winW / REN.RW, winH / REN.RH);
     APP.scale = s;
-    APP.canvas.style.width = Math.floor(W * s) + 'px';
-    APP.canvas.style.height = Math.floor(H * s) + 'px';
+    APP.canvas.style.width = Math.floor(REN.RW * s) + 'px';
+    APP.canvas.style.height = Math.floor(REN.RH * s) + 'px';
   }
 }
 
@@ -49,6 +55,12 @@ function frame(now) {
   const dt = Math.min(0.05, (now - APP.last) / 1000 || 0.016);
   APP.last = now;
   APP.fpsSmooth = APP.fpsSmooth * 0.92 + (1 / Math.max(0.0001, dt)) * 0.08;
+  if (APP.portraitBlock) { requestAnimationFrame(frame); return; }   // gated: freeze the sim
+  // adaptive sharpness: if supersampling cannot hold the frame, drop back to 1x once
+  if (REN.S > 1 && !G.settings.sharp) {
+    APP.slowFrames = (dt > 0.021) ? (APP.slowFrames | 0) + 1 : Math.max(0, (APP.slowFrames | 0) - 1);
+    if (APP.slowFrames > 30) { APP.sharpCap = 1; APP.slowFrames = 0; layout(); }
+  }
   updateGame(dt);
   renderFrame();
   present();
@@ -99,7 +111,7 @@ function onKeyDown(e) {
   if (k === 'p') togglePause();
   if (k === 'm') toggleMute();
   if (k === 'enter') {
-    if (G.mode === 'title' || G.mode === 'over') startFromMenu();
+    if (G.mode === 'title' || G.mode === 'over') { requestFull(); startFromMenu(); }
     else if (G.mode === 'howto') { G.mode = G.returnTo || 'title'; G.returnTo = null; }
     else if (G.mode === 'pause') G.mode = 'play';
   }
@@ -182,7 +194,11 @@ function onPointerUp(e) {
   UI.pointer.down = false;
   if (inMenus()) {
     const p = toLogical(e.clientX, e.clientY);
-    if (UI.pressId && uiHit(p.x, p.y) === UI.pressId) UI.clickedId = UI.pressId;
+    if (UI.pressId && uiHit(p.x, p.y) === UI.pressId) {
+      UI.clickedId = UI.pressId;
+      // fullscreen has to be asked for inside the gesture itself
+      if (UI.pressId === 'play' || UI.pressId === 'retry') requestFull();
+    }
     UI.pressId = null;
     return;
   }
@@ -213,6 +229,7 @@ function parseKnobs() {
   num('spawn', KNOBS, 'spawn');
   num('zone', KNOBS, 'zone');
   num('level', KNOBS, 'startLevel');
+  num('sharp', G.settings, 'sharp');
   if (q.has('mute')) G.muted = true;
 }
 
@@ -226,6 +243,57 @@ function initTitleGuests() {
   });
   G.customers.push(mk(-1.75, 0, ['burger', 'drink']));
   G.customers.push(mk(1.95, 3, ['fries']));
+}
+
+// ------------------------------------------------- landscape, fullscreen ----
+function isPortraitNow() {
+  if (typeof window === 'undefined') return false;
+  return window.innerHeight > window.innerWidth * 1.02;
+}
+
+// The game is landscape-only: block play in portrait rather than squeeze it.
+function applyOrientationGate() {
+  if (typeof document === 'undefined') return;
+  const gate = document.getElementById('rotate');
+  const blocked = isPortraitNow();
+  APP.portraitBlock = blocked;
+  if (gate) gate.hidden = !blocked;
+  if (blocked && G.mode === 'play') {
+    G.mode = 'pause';
+    IN.hold = false;
+    try { SFX.stopAction(); } catch (e) {}
+  }
+}
+
+// Fullscreen must be requested inside a user gesture; every start tap asks for it.
+function requestFull() {
+  if (typeof document === 'undefined') return;
+  const el = document.documentElement;
+  const fn = el.requestFullscreen || el.webkitRequestFullscreen || el.msRequestFullscreen;
+  if (fn) {
+    try {
+      const p = fn.call(el, { navigationUI: 'hide' });
+      if (p && p.catch) p.catch(() => {});
+    } catch (e) {}
+  }
+  // Android/Chrome can also pin the orientation while fullscreen.
+  try {
+    const so = (typeof screen !== 'undefined') && screen.orientation;
+    if (so && so.lock) { const q = so.lock('landscape'); if (q && q.catch) q.catch(() => {}); }
+  } catch (e) {}
+}
+
+function exitFull() {
+  if (typeof document === 'undefined') return;
+  const fn = document.exitFullscreen || document.webkitExitFullscreen;
+  if (typeof document.fullscreenElement === 'undefined' && !document.webkitFullscreenElement) return;
+  if (!document.fullscreenElement && !document.webkitFullscreenElement) return;
+  try { const p = fn && fn.call(document); if (p && p.catch) p.catch(() => {}); } catch (e) {}
+}
+
+function toggleFull() {
+  if (typeof document !== 'undefined' && (document.fullscreenElement || document.webkitFullscreenElement)) exitFull();
+  else requestFull();
 }
 
 // Failure is reported in plain HTML so it is visible even if the canvas dies.
@@ -244,6 +312,7 @@ function init() {
   buildWorld();
   REN.staticSprites = REN.sprites.length;
   G.best = loadBest();
+  loadSettings();
   parseKnobs();
   G.mode = 'title';
   initTitleGuests();
@@ -268,10 +337,15 @@ if (!HEADLESS) {
   cv.addEventListener('contextmenu', (e) => e.preventDefault());
   window.addEventListener('blur', onBlur);
   document.addEventListener('visibilitychange', () => { if (document.hidden) onBlur(); });
-  window.addEventListener('resize', () => layout());
-  window.addEventListener('orientationchange', () => setTimeout(layout, 120));
+  window.addEventListener('resize', () => { layout(); applyOrientationGate(); });
+  window.addEventListener('orientationchange', () => setTimeout(() => { layout(); applyOrientationGate(); }, 120));
+  document.addEventListener('fullscreenchange', () => { layout(); applyOrientationGate(); });
+  document.addEventListener('webkitfullscreenchange', () => { layout(); applyOrientationGate(); });
+  const rotBtn = document.getElementById('rotate-fs');
+  if (rotBtn) rotBtn.addEventListener('click', () => { requestFull(); applyOrientationGate(); });
   try {
     init();
+    applyOrientationGate();
   } catch (err) {
     bootFail((err && err.stack) || err);
   }
@@ -282,6 +356,9 @@ const API = {
   REN, APP, G, P, IN, KNOBS, UI, TEX, PAL, ICON, STATIONS, SLOTS, ROOM, COUNTER,
   layout, renderFrame, startLoop, buildWorld, startGame, resetShift,
   setTouch: (v) => { TOUCH = !!v; },
+  setSharp: (v) => { G.settings.sharp = v | 0; layout(); },
+  requestFull, toggleFull, applyOrientationGate,
+  renResize,
   update: (dt) => updateGame(dt),
   setCam(x, y, z, yaw, pitch) { REN.cam.x = x; REN.cam.y = y; REN.cam.z = z; REN.cam.yaw = yaw; REN.cam.pitch = pitch; },
   prepareShot(opts = {}) {

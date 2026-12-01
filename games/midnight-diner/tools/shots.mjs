@@ -25,7 +25,7 @@ function guest(slot, order, patience, variant) {
 
 function live(name, scale = 3) {
   MD.renderFrame();
-  writePNG(`.shots/${name}.png`, REN.W, REN.H, new Uint8Array(REN.fb.buffer), scale);
+  writePNG(`.shots/${name}.png`, REN.RW, REN.RH, new Uint8Array(REN.fb.buffer), REN.S > 1 ? Math.max(1, Math.round(scale / REN.S * 2)) : scale);
   console.log('  ' + name);
 }
 

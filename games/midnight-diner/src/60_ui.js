@@ -239,8 +239,10 @@ function button(id, x, y, w, h, label, opts = {}) {
   const hi = opts.tone === 'mark' ? 0x5f3149 : opts.tone === 'alt' ? 0x26344a : 0x2a3850;
   panel(x, y, w, h, { fill: act ? 0x0d1118 : hov || foc ? hi : base, edge: hov || foc ? 0xf2c14e : 0x4a566e, alpha: 1, light: true });
   if (act) hRect(x + 1, y + 1, w - 2, h - 2, 0x000000, 0.18);
-  const ty = y + Math.round((h - 7 * 2) / 2) - 1;
-  hTextC(label, x + w / 2, ty, 2, act ? 0xf7d98a : 0xf1e0bd);
+  let sc = 2;
+  while (sc > 1 && textWidth(label, sc) > w - 10) sc--;
+  const ty = y + Math.round((h - 7 * sc) / 2) - 1;
+  hTextC(label, x + w / 2, ty, sc, act ? 0xf7d98a : 0xf1e0bd);
   return UI.clickedId === id;
 }
 
@@ -437,17 +439,28 @@ function drawHowTo() {
 
 function drawPause() {
   const W = REN.W, H = REN.H;
-  hRect(0, 0, W, H, 0x05070c, 0.72);
-  const pw = Math.min(180, W - 40), px = Math.round((W - pw) / 2);
-  const py = 22, ph = 140;
-  panel(px, py, pw, ph, { fill: 0x11161f, edge: 0x4a566e, alpha: 0.96, light: true });
-  hTextC('PAUSED', W / 2, py + 8, 2, 0xffd9a0);
-  hTextC('$' + G.score + '  -  LV ' + G.level, W / 2, py + 26, 1, 0x9aa6bd);
-  const bw = pw - 24, bx = px + 12;
-  if (button('resume', bx, py + 40, bw, 18, 'RESUME')) { G.mode = 'play'; SFX.ui(); }
-  if (button('howto2', bx, py + 62, bw, 18, 'HOW TO PLAY')) { G.returnTo = 'pause'; G.mode = 'howto'; SFX.ui(); }
-  if (button('sound2', bx, py + 84, bw, 18, G.muted ? 'SOUND OFF' : 'SOUND ON')) toggleMute();
-  if (button('quit', bx, py + 106, bw, 16, 'QUIT TO TITLE')) { G.mode = 'title'; resetShift(); SFX.uiBack(); }
+  hRect(0, 0, W, H, 0x05070c, 0.74);
+  const pw = Math.min(212, W - 24), px = Math.round((W - pw) / 2);
+  const py = 8, ph = 164;
+  panel(px, py, pw, ph, { fill: 0x11161f, edge: 0x4a566e, alpha: 0.97, light: true });
+  hTextC('PAUSED', W / 2, py + 5, 2, 0xffd9a0);
+  hTextC('$' + G.score + '  -  LV ' + G.level, W / 2, py + 22, 1, 0x9aa6bd);
+
+  const bw = pw - 16, bx = px + 8;
+  if (button('resume', bx, py + 34, bw, 18, 'RESUME')) { G.mode = 'play'; SFX.ui(); }
+  if (button('howto2', bx, py + 54, bw, 18, 'HOW TO PLAY')) { G.returnTo = 'pause'; G.mode = 'howto'; SFX.ui(); }
+  if (button('sound2', bx, py + 74, bw, 18, G.muted ? 'SOUND OFF' : 'SOUND ON')) toggleMute();
+  const fsOn = !!(typeof document !== 'undefined' && (document.fullscreenElement || document.webkitFullscreenElement));
+  if (button('full', bx, py + 94, bw, 18, fsOn ? 'FULLSCREEN ON' : 'FULLSCREEN OFF')) toggleFull();
+  const sharpName = G.settings.sharp === 0 ? 'AUTO' : G.settings.sharp + 'X';
+  if (button('sharp', bx, py + 114, bw, 18, 'PIXELS ' + sharpName)) {
+    G.settings.sharp = G.settings.sharp === 0 ? 1 : G.settings.sharp === 1 ? 2 : 0;
+    layout(); saveSettings(); SFX.ui();
+  }
+  if (button('quit', bx, py + 134, bw, 17, 'QUIT TO TITLE')) {
+    G.mode = 'title'; resetShift(); SFX.uiBack();
+  }
+  hTextC('ESC RESUME   M MUTE', W / 2, py + ph - 9, 1, 0x5d6a80, false);
 }
 
 function drawOver() {

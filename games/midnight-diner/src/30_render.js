@@ -9,7 +9,9 @@ const NEAR = 0.07;
 const FOG_HEX = 0x0d1018;
 
 const REN = {
-  W: 320, H: 180, f: 190,
+  W: 320, H: 180,               // logical (layout) size: the HUD and all game code use this
+  RW: 320, RH: 180, S: 1,       // render size = logical * S (S=2 supersamples for sharpness)
+  f: 190,
   fb: null, img: null, zb: null, vig: null,
   cam: { x: 0, y: 1.6, z: -6.2, yaw: 0, pitch: 0.0 },
   geo: [],          // static world quads
@@ -29,25 +31,28 @@ let CFX = 0, CFY = 0, CFZ = 1;
 const FOG_R = FOG_HEX & 255, FOG_G = (FOG_HEX >> 8) & 255, FOG_B = (FOG_HEX >> 16) & 255;
 const FOG_NEAR = 6.5, FOG_FAR = 24;
 
-function renResize(W, H) {
-  REN.W = W; REN.H = H;
-  REN.f = H * 1.06;                       // ~52 deg vertical fov
-  REN.img = { width: W, height: H, data: null };
+function renResize(W, H, S) {
+  S = Math.max(1, Math.min(3, Math.round(S || 1)));
+  REN.W = W; REN.H = H; REN.S = S;
+  REN.RW = W * S; REN.RH = H * S;
+  REN.f = REN.RH * 1.06;                  // same ~52 deg vertical fov at any scale
+  REN.img = { width: REN.RW, height: REN.RH, data: null };
   if (typeof document !== 'undefined') {
     const tmp = document.createElement('canvas');
-    tmp.width = W; tmp.height = H;
-    REN.img = tmp.getContext('2d').createImageData(W, H);
+    tmp.width = REN.RW; tmp.height = REN.RH;
+    REN.img = tmp.getContext('2d').createImageData(REN.RW, REN.RH);
   }
-  if (!REN.img.data) REN.img.data = new Uint8ClampedArray(W * H * 4);
+  if (!REN.img.data) REN.img.data = new Uint8ClampedArray(REN.RW * REN.RH * 4);
   REN.fb = new Uint32Array(REN.img.data.buffer);
-  REN.zb = new Float32Array(W * H);
-  REN.hud = { w: W, h: H, d: REN.fb };
-  // vignette table
-  const vig = new Float32Array(W * H);
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    const dx = (x - W / 2) / (W / 2), dy = (y - H / 2) / (H / 2);
+  REN.zb = new Float32Array(REN.RW * REN.RH);
+  REN.hud = { w: REN.RW, h: REN.RH, d: REN.fb };
+  // vignette table, in render pixels
+  const RW = REN.RW, RH = REN.RH;
+  const vig = new Float32Array(RW * RH);
+  for (let y = 0; y < RH; y++) for (let x = 0; x < RW; x++) {
+    const dx = (x - RW / 2) / (RW / 2), dy = (y - RH / 2) / (RH / 2);
     const d = Math.sqrt(dx * dx * 0.82 + dy * dy);
-    vig[y * W + x] = clamp(1.04 - Math.pow(clamp(d, 0, 1.6), 2.1) * 0.34, 0.5, 1.04);
+    vig[y * RW + x] = clamp(1.04 - Math.pow(clamp(d, 0, 1.6), 2.1) * 0.34, 0.5, 1.04);
   }
   REN.vig = vig;
 }
@@ -206,12 +211,12 @@ function rasterTri(ax, ay, aiw, auw, avw, bx2, by2, biw, buw, bvw, cx2, cy2, ciw
   if (area > -0.0001 && area < 0.0001) return;
   const inv = 1 / area;
   const minX = Math.max(0, Math.floor(Math.min(ax, bx2, cx2)));
-  const maxX = Math.min(REN.W - 1, Math.ceil(Math.max(ax, bx2, cx2)));
+  const maxX = Math.min(REN.RW - 1, Math.ceil(Math.max(ax, bx2, cx2)));
   const minY = Math.max(0, Math.floor(Math.min(ay, by2, cy2)));
-  const maxY = Math.min(REN.H - 1, Math.ceil(Math.max(ay, by2, cy2)));
+  const maxY = Math.min(REN.RH - 1, Math.ceil(Math.max(ay, by2, cy2)));
   if (minX > maxX || minY > maxY) return;
 
-  const fb = REN.fb, zb = REN.zb, W = REN.W;
+  const fb = REN.fb, zb = REN.zb, W = REN.RW;
   const mip = tex && tex.mips ? tex.mips[lev] : tex;
   const tw = mip ? mip.w : 0, th = mip ? mip.h : 0, td = mip ? mip.d : null;
   const twm = tw - 1, thm = th - 1;
@@ -263,11 +268,11 @@ function rasterTriSpr(ax, ay, aiw, auw, avw, bx2, by2, biw, buw, bvw, cx2, cy2, 
   if (area > -0.0001 && area < 0.0001) return;
   const inv = 1 / area;
   const minX = Math.max(0, Math.floor(Math.min(ax, bx2, cx2)));
-  const maxX = Math.min(REN.W - 1, Math.ceil(Math.max(ax, bx2, cx2)));
+  const maxX = Math.min(REN.RW - 1, Math.ceil(Math.max(ax, bx2, cx2)));
   const minY = Math.max(0, Math.floor(Math.min(ay, by2, cy2)));
-  const maxY = Math.min(REN.H - 1, Math.ceil(Math.max(ay, by2, cy2)));
+  const maxY = Math.min(REN.RH - 1, Math.ceil(Math.max(ay, by2, cy2)));
   if (minX > maxX || minY > maxY) return;
-  const fb = REN.fb, zb = REN.zb, W = REN.W;
+  const fb = REN.fb, zb = REN.zb, W = REN.RW;
   const tw = tex.w, th = tex.h, td = tex.d, twm = tw - 1, thm = th - 1;
   const tr = (tint >> 16) & 255, tg = (tint >> 8) & 255, tb = tint & 255;
   const am = alpha === undefined ? 1 : alpha;
@@ -350,8 +355,8 @@ function clipNear(n) {
   return m;
 }
 
-const FOCAL_HALF_W = () => REN.W * 0.5;
-const FOCAL_HALF_H = () => REN.H * 0.5;
+const FOCAL_HALF_W = () => REN.RW * 0.5;
+const FOCAL_HALF_H = () => REN.RH * 0.5;
 
 function drawQuadGeo(q) {
   if (q.cull) {
@@ -382,7 +387,7 @@ function drawQuadGeo(q) {
       if (x < mnx) mnx = x; else if (x > mxx) mxx = x;
       if (y < mny) mny = y; else if (y > mxy) mxy = y;
     }
-    if (mxx < 0 || mnx > REN.W || mxy < 0 || mny > REN.H) return;
+    if (mxx < 0 || mnx > REN.RW || mxy < 0 || mny > REN.RH) return;
   }
   const lev = q.t ? pickLevel(q.t, _suw[0] / _siw[0], _svw[0] / _siw[0], _suw[1] / _siw[1], _svw[1] / _siw[1],
     _suw[2] / _siw[2], _svw[2] / _siw[2], _sx[0], _sy[0], _sx[1], _sy[1], _sx[2], _sy[2]) : 0;
@@ -475,6 +480,8 @@ function postProcess() {
 // ------------------------------------------------------------------ HUD ----
 // The HUD draws into the same framebuffer after post, so it stays crisp.
 function hRect(x, y, w, h, hex, alpha) {
+  const k = REN.S;
+  if (k !== 1) { x *= k; y *= k; w *= k; h *= k; }
   const buf = REN.hud;
   if (alpha === undefined || alpha >= 1) { bRect(buf, x, y, w, h, C(hex)); return; }
   // manual alpha rect
@@ -490,9 +497,13 @@ function hRect(x, y, w, h, hex, alpha) {
       | ((dr + ((c & 255) - dr) * a) | 0)) >>> 0;
   }
 }
-function hFrame(x, y, w, h, hex) { bFrame(REN.hud, x, y, w, h, C(hex)); }
+function hFrame(x, y, w, h, hex) {
+  const k = REN.S;
+  bFrame(REN.hud, Math.round(x * k), Math.round(y * k), Math.round(w * k), Math.round(h * k), C(hex));
+}
 function hText(str, x, y, scale, hex, shadow = true) {
-  drawText(REN.hud, str, x, y, scale, C(hex), shadow ? {} : { shadow: 0 });
+  const k = REN.S;
+  drawText(REN.hud, str, Math.round(x * k), Math.round(y * k), scale * k, C(hex), shadow ? {} : { shadow: 0 });
 }
 function hTextC(str, cx, y, scale, hex, shadow = true) {
   hText(str, Math.round(cx - textWidth(str, scale) / 2), y, scale, hex, shadow);
@@ -501,6 +512,8 @@ function hTextR(str, rx, y, scale, hex, shadow = true) {
   hText(str, Math.round(rx - textWidth(str, scale)), y, scale, hex, shadow);
 }
 function hSprite(tex, x, y, scale = 1, alpha = 1) {
+  const k = REN.S;
+  x *= k; y *= k; scale = scale * k;
   const buf = REN.hud;
   for (let sy = 0; sy < tex.h; sy++) for (let sx = 0; sx < tex.w; sx++) {
     const c = tex.d[sy * tex.w + sx];
