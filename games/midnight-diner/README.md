@@ -9,7 +9,7 @@ no libraries, no fonts, no image assets, no network. Open it directly or serve t
 
 ```bash
 cd games/midnight-diner
-python3 -m http.server 8099
+node tools/serve.mjs 8099     # no-cache, serves the game on every path
 # then open http://localhost:8099/
 ```
 

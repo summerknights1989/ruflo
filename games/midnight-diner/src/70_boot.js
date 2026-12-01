@@ -52,6 +52,10 @@ function frame(now) {
   updateGame(dt);
   renderFrame();
   present();
+  if (!APP.firstFrame) {
+    APP.firstFrame = true;
+    if (BOOT_WATCH) { clearTimeout(BOOT_WATCH); BOOT_WATCH = 0; }
+  }
   requestAnimationFrame(frame);
 }
 
@@ -224,6 +228,17 @@ function initTitleGuests() {
   G.customers.push(mk(1.95, 3, ['fries']));
 }
 
+// Failure is reported in plain HTML so it is visible even if the canvas dies.
+function bootFail(msg) {
+  if (typeof document === 'undefined') return;
+  const box = document.getElementById('boot');
+  const out = document.getElementById('boot-msg');
+  if (!box || !out) return;
+  out.textContent = String(msg || 'unknown error');
+  box.hidden = false;
+}
+let BOOT_WATCH = 0;
+
 function init() {
   setupCanvas();
   buildWorld();
@@ -234,9 +249,15 @@ function init() {
   initTitleGuests();
   P.x = 0; P.z = -6.05; P.yaw = 0; P.pitch = 0.02;
   startLoop();
+  if (typeof setTimeout === 'function') {
+    BOOT_WATCH = setTimeout(() => {
+      if (!APP.firstFrame) bootFail('No frame was drawn within 3 seconds.');
+    }, 3000);
+  }
 }
 
 if (!HEADLESS) {
+  window.addEventListener('error', (e) => bootFail((e.message || 'script error') + (e.lineno ? '  (line ' + e.lineno + ')' : '')));
   const cv = document.getElementById('game');
   window.addEventListener('keydown', onKeyDown);
   window.addEventListener('keyup', onKeyUp);
@@ -249,7 +270,11 @@ if (!HEADLESS) {
   document.addEventListener('visibilitychange', () => { if (document.hidden) onBlur(); });
   window.addEventListener('resize', () => layout());
   window.addEventListener('orientationchange', () => setTimeout(layout, 120));
-  init();
+  try {
+    init();
+  } catch (err) {
+    bootFail((err && err.stack) || err);
+  }
 }
 
 // --------------------------------------------------------------- test api --

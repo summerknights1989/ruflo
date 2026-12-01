@@ -14,10 +14,26 @@
     overscroll-behavior:none;touch-action:none}
   #game{display:block;image-rendering:pixelated;image-rendering:crisp-edges;
     touch-action:none;outline:none;background:#07080c}
+  /* plain-HTML fallback: shows only if the game fails to reach its first frame */
+  #boot{position:fixed;inset:0;display:flex;flex-direction:column;gap:10px;
+    align-items:center;justify-content:center;padding:24px;text-align:center;
+    background:#07080c;color:#e8dcc4;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;z-index:9}
+  #boot[hidden]{display:none}
+  #boot h1{margin:0;font:600 16px/1.3 ui-monospace,Menlo,Consolas,monospace;color:#ffd9a0;letter-spacing:.08em}
+  #boot pre{margin:0;max-width:min(720px,100%);white-space:pre-wrap;color:#ff9a8a;font-size:12px}
+  #boot button{margin-top:6px;padding:10px 18px;border:1px solid #f2c14e;border-radius:6px;
+    background:#1a2130;color:#ffe6a8;font:inherit;cursor:pointer}
+  #boot small{color:#8c96ab}
 </style>
 </head>
 <body>
 <canvas id="game" width="320" height="180"></canvas>
+<div id="boot" hidden>
+  <h1>MIDNIGHT DINER DID NOT START</h1>
+  <pre id="boot-msg"></pre>
+  <button type="button" onclick="location.reload()">RELOAD</button>
+  <small>If this keeps happening, the browser blocked something this page needs.</small>
+</div>
 <script>
 
 /* ===== 10_core.js ===== */
@@ -2884,6 +2900,10 @@ function frame(now) {
   updateGame(dt);
   renderFrame();
   present();
+  if (!APP.firstFrame) {
+    APP.firstFrame = true;
+    if (BOOT_WATCH) { clearTimeout(BOOT_WATCH); BOOT_WATCH = 0; }
+  }
   requestAnimationFrame(frame);
 }
 
@@ -3056,6 +3076,17 @@ function initTitleGuests() {
   G.customers.push(mk(1.95, 3, ['fries']));
 }
 
+// Failure is reported in plain HTML so it is visible even if the canvas dies.
+function bootFail(msg) {
+  if (typeof document === 'undefined') return;
+  const box = document.getElementById('boot');
+  const out = document.getElementById('boot-msg');
+  if (!box || !out) return;
+  out.textContent = String(msg || 'unknown error');
+  box.hidden = false;
+}
+let BOOT_WATCH = 0;
+
 function init() {
   setupCanvas();
   buildWorld();
@@ -3066,9 +3097,15 @@ function init() {
   initTitleGuests();
   P.x = 0; P.z = -6.05; P.yaw = 0; P.pitch = 0.02;
   startLoop();
+  if (typeof setTimeout === 'function') {
+    BOOT_WATCH = setTimeout(() => {
+      if (!APP.firstFrame) bootFail('No frame was drawn within 3 seconds.');
+    }, 3000);
+  }
 }
 
 if (!HEADLESS) {
+  window.addEventListener('error', (e) => bootFail((e.message || 'script error') + (e.lineno ? '  (line ' + e.lineno + ')' : '')));
   const cv = document.getElementById('game');
   window.addEventListener('keydown', onKeyDown);
   window.addEventListener('keyup', onKeyUp);
@@ -3081,7 +3118,11 @@ if (!HEADLESS) {
   document.addEventListener('visibilitychange', () => { if (document.hidden) onBlur(); });
   window.addEventListener('resize', () => layout());
   window.addEventListener('orientationchange', () => setTimeout(layout, 120));
-  init();
+  try {
+    init();
+  } catch (err) {
+    bootFail((err && err.stack) || err);
+  }
 }
 
 // --------------------------------------------------------------- test api --
