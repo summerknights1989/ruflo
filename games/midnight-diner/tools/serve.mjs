@@ -16,6 +16,8 @@ const server = http.createServer((req, res) => {
     return res.end('ok');
   }
   const file = fs.readFileSync(path.join(root, 'midnight-diner.html'));
+  // /index.html?download=1 saves the file instead of playing it
+  const wantsFile = /download/i.test(url) || /[?&]download=1/.test(req.url || '');
   res.writeHead(200, {
     'content-type': 'text/html; charset=utf-8',
     'content-length': file.length,
@@ -24,6 +26,7 @@ const server = http.createServer((req, res) => {
     expires: '0',
     'access-control-allow-origin': '*',
     'x-content-type-options': 'nosniff',
+    ...(wantsFile ? { 'content-disposition': 'attachment; filename="index.html"' } : {}),
   });
   if (req.method === 'HEAD') return res.end();
   res.end(file);
