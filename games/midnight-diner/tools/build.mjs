@@ -16,6 +16,9 @@ for (const f of files) {
 }
 
 const html = head.replace('<!--JS-->', () => `<script>\n${js}\n</script>`);
+// index.html is what the preview server serves; midnight-diner.html is the same
+// bytes under a name that makes sense when the file is copied to a device.
 fs.writeFileSync(path.join(root, 'index.html'), html);
+fs.writeFileSync(path.join(root, 'midnight-diner.html'), html);
 const kb = (Buffer.byteLength(html) / 1024).toFixed(1);
-console.log(`built index.html  ${kb} KB  (${files.length} parts)`);
+console.log(`built index.html + midnight-diner.html  ${kb} KB  (${files.length} parts)`);

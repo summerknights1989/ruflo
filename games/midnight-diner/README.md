@@ -3,8 +3,9 @@
 A lightweight first-person 3D diner game: cook burgers, fry fries and pour sodas
 behind the counter, then serve the guests before their patience runs out.
 
-`index.html` is the whole game — one self-contained file, no libraries, no fonts,
-no image assets. Open it directly or serve the folder:
+`index.html` / `midnight-diner.html` are the whole game — one self-contained file
+(identical bytes, the second one just has a friendlier name to copy to a phone),
+no libraries, no fonts, no image assets, no network. Open it directly or serve the folder:
 
 ```bash
 cd games/midnight-diner
