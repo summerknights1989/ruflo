@@ -22,8 +22,8 @@ const SLOTS = [
 const MAT = {
   floor: matTex(TEX.floor, 1 / 0.8),
   floorK: matTex(TEX.floorKitchen, 1 / 1.2),
-  tile: matTex(TEX.tile, 2),
-  wall: matTex(TEX.wall, 1),
+  tile: matTex(TEX.tile, 3),
+  wall: matTex(TEX.wall, 2.4),   // fine pinstripe, ~10 cm apart
   ceil: matTex(TEX.ceiling, 1 / 1.6),
   wood: matTex(TEX.wood, 1),
   steel: matTex(TEX.steel, 1.6),
@@ -90,6 +90,7 @@ function pendantLamp(x, z, y = 2.55) {
 }
 
 const SKY = [];          // window/sky panes recoloured by the time of day
+const SEATS = [];        // chair/booth positions customers sit at to eat
 
 function buildWorld() {
   SKY.length = 0;
@@ -230,12 +231,10 @@ function buildWorld() {
   buildBox(-4.25, 1.98, ROOM.z0 + 0.02, -1.75, 2.05, ROOM.z0 + 0.7, { all: MAT.darkMetal });
 
   // ----------------------------------------------------------- dining room --
-  const tables = [[-3.6, -0.9], [3.6, -0.9], [-3.6, 2.1], [3.6, 2.1]];
+  SEATS.length = 0;
+  const tables = [[-4.15, -1.0], [4.15, -1.0], [-4.15, 2.4], [4.15, 2.4], [-4.15, 5.1], [-0.7, 5.5]];
   for (const [tx, tz] of tables) buildTable(tx, tz);
-  pendantLamp(-3.6, -0.9);
-  pendantLamp(3.6, -0.9);
-  pendantLamp(-3.6, 2.1);
-  pendantLamp(3.6, 2.1);
+  for (const [tx, tz] of tables) pendantLamp(tx, tz);
 
   // booth along the left wall
   for (let i = 0; i < 2; i++) {
@@ -246,6 +245,23 @@ function buildWorld() {
     boxAt(ROOM.x0 + 1.35, bz + 0.9, 0.9, 0.06, 0.9, { all: MAT.white }, 0.72);
     buildBox(ROOM.x0 + 1.15, 0, bz + 0.7, ROOM.x0 + 1.25, 0.72, bz + 0.8, { all: MAT.chrome });
     buildBox(ROOM.x0 + 1.45, 0, bz + 1.0, ROOM.x0 + 1.55, 0.72, bz + 1.1, { all: MAT.chrome });
+    chair(ROOM.x0 + 1.95, bz + 0.9, -1);
+    SEATS.push({ x: ROOM.x0 + 0.5, z: bz + 0.9, booth: 1 });
+    SEATS.push({ x: ROOM.x0 + 1.95, z: bz + 0.9, booth: 0 });
+  }
+
+  // matching booth run down the right wall
+  for (let i = 0; i < 2; i++) {
+    const bz = -0.6 + i * 2.6;
+    buildBox(ROOM.x1 - 0.85, 0.45, bz, ROOM.x1 - 0.1, 0.55, bz + 1.8, { all: MAT.vinyl, top: MAT.vinyl });
+    buildBox(ROOM.x1 - 0.35, 0.55, bz, ROOM.x1 - 0.1, 1.35, bz + 1.8, { all: MAT.vinyl });
+    buildBox(ROOM.x1 - 0.8, 0, bz + 0.05, ROOM.x1 - 0.1, 0.45, bz + 1.75, { all: MAT.woodDark });
+    boxAt(ROOM.x1 - 1.35, bz + 0.9, 0.9, 0.06, 0.9, { all: MAT.white, top: matFlat(0xf7efdc) }, 0.72);
+    buildBox(ROOM.x1 - 1.25, 0, bz + 0.7, ROOM.x1 - 1.15, 0.72, bz + 0.8, { all: MAT.chrome });
+    buildBox(ROOM.x1 - 1.55, 0, bz + 1.0, ROOM.x1 - 1.45, 0.72, bz + 1.1, { all: MAT.chrome });
+    chair(ROOM.x1 - 1.95, bz + 0.9, 1);
+    SEATS.push({ x: ROOM.x1 - 0.5, z: bz + 0.9, booth: 1 });
+    SEATS.push({ x: ROOM.x1 - 1.95, z: bz + 0.9, booth: 0 });
   }
 
   // jukebox in the far right corner
@@ -262,6 +278,19 @@ function buildWorld() {
   // rug by the door
   buildQuad([[2.4, 0.02, 4.4], [5.9, 0.02, 4.4], [5.9, 0.02, 6.1], [2.4, 0.02, 6.1]],
     matFlat(0x7a3a3a), { n: [0, 1, 0], uv: [0, 0, 3, 0, 3, 2, 0, 2] });
+
+  // coat rack, wall clock and a standing menu board near the door
+  buildBox(3.2, 0, 5.0, 3.28, 1.75, 5.08, { all: MAT.wood2 });
+  for (let i = 0; i < 3; i++) {
+    const a = -0.6 + i * 0.6;
+    buildBox(3.24 + Math.cos(a) * 0.16 - 0.02, 1.5, 5.04 + Math.sin(a) * 0.16 - 0.02,
+      3.24 + Math.cos(a) * 0.16 + 0.02, 1.56, 5.04 + Math.sin(a) * 0.16 + 0.02, { all: MAT.gold });
+  }
+  buildBox(-0.55, 0, 4.95, 0.55, 0.06, 5.05, { all: MAT.wood2 });
+  buildQuad([[-0.45, 0.5, 4.98], [0.45, 0.5, 4.98], [0.45, 1.35, 4.98], [-0.45, 1.35, 4.98]],
+    matFlat(0x2a2018), { n: [0, 0, -1], uv: [0, 1, 1, 1, 1, 0, 0, 0] });
+  buildQuad([[-0.38, 0.58, 4.975], [0.38, 0.58, 4.975], [0.38, 1.28, 4.975], [-0.38, 1.28, 4.975]],
+    matTex(TEX.menu, 1, { e: true }), { n: [0, 0, -1], uv: [0, 1, 1, 1, 1, 0, 0, 0] });
 
   // warm lamps over the counter: they light the working stage
   for (const lx of [-2.6, 0, 2.6]) {
@@ -361,19 +390,100 @@ function buildWorld() {
   buildBox(-0.012, 2.93, ROOM.z0 + 0.06, 0.012, 3.04, ROOM.z0 + 0.07, { all: MAT.ink });
   buildBox(-0.012, 3.0, ROOM.z0 + 0.06, 0.09, 3.02, ROOM.z0 + 0.07, { all: MAT.ink });
 
+  buildKitchenDressing();
+  buildCounterDressing();
   collectSky();
+}
+
+// ------------------------------------------------------- kitchen dressing --
+function buildKitchenDressing() {
+  const z0 = ROOM.z0;
+  // reach-in fridge, left of the grill
+  buildBox(-5.95, 0, z0 + 0.02, -4.95, 2.05, z0 + 0.72, { all: MAT.steel, front: MAT.chrome, top: MAT.steel2 });
+  buildBox(-5.9, 0.06, z0 + 0.72, -5.72, 2.0, z0 + 0.76, { all: MAT.chrome });
+  buildBox(-5.7, 0.5, z0 + 0.73, -5.05, 1.5, z0 + 0.75, { all: MAT.steel3 });
+  buildBox(-5.55, 0.9, z0 + 0.74, -5.5, 1.55, z0 + 0.78, { all: MAT.chrome });
+  buildBox(-5.55, 2.0, z0 + 0.02, -4.95, 2.12, z0 + 0.72, { all: MAT.darkMetal });
+
+  // prep counter right of the fountain, with board, bowl and pans
+  buildBox(4.25, 0, z0 + 0.02, 5.95, 0.06, z0 + 0.8, { all: MAT.steel3 });
+  buildBox(4.3, 0.06, z0 + 0.04, 5.9, 0.9, z0 + 0.74, { all: MAT.steel, top: MAT.steel, front: MAT.chrome });
+  boxAt(5.1, z0 + 0.42, 0.52, 0.03, 0.34, { all: matFlat(0xd8bd8a) }, 0.9);
+  boxAt(4.58, z0 + 0.4, 0.26, 0.12, 0.26, { all: MAT.white, top: matFlat(0xf2e6c8) }, 0.9);
+  for (let i = 0; i < 3; i++) boxAt(5.6, z0 + 0.34, 0.3, 0.05, 0.3, { all: MAT.steel2 }, 0.9 + i * 0.05);
+  // pans hanging under the shelf
+  for (let i = 0; i < 3; i++) {
+    const px = 4.7 + i * 0.42;
+    buildBox(px - 0.02, 1.5, z0 + 0.06, px + 0.02, 1.72, z0 + 0.1, { all: MAT.chrome });
+    boxAt(px, z0 + 0.12, 0.24, 0.03, 0.24, { all: MAT.steel2, top: MAT.darkMetal }, 1.46);
+  }
+
+  // tool rail between the fridge and the grill
+  buildBox(-4.85, 1.62, z0 + 0.06, -4.2, 1.68, z0 + 0.1, { all: MAT.chrome });
+  for (let i = 0; i < 4; i++) {
+    const tx = -4.78 + i * 0.16;
+    buildBox(tx - 0.015, 1.24, z0 + 0.08, tx + 0.015, 1.62, z0 + 0.11, { all: MAT.steel2 });
+    boxAt(tx, z0 + 0.095, 0.06, 0.1, 0.02, { all: MAT.chrome }, 1.14);
+  }
+
+  // pass ledge between the stations and the counter, with plates and a ticket rail
+  buildBox(-2.1, 0.94, -4.78, 2.1, 1.0, -4.62, { all: MAT.steel, top: MAT.chrome });
+  for (let i = 0; i < 4; i++) {
+    boxAt(-1.6 + i * 0.9, -4.7, 0.3, 0.06, 0.3, { all: MAT.white, top: matFlat(0xfaf2e0) }, 1.0);
+    boxAt(-1.6 + i * 0.9, -4.7, 0.24, 0.06, 0.24, { all: MAT.white, top: matFlat(0xfaf2e0) }, 1.06);
+  }
+  buildBox(-2.1, 2.02, -4.72, 2.1, 2.06, -4.66, { all: MAT.chromeDark });
+  for (let i = 0; i < 3; i++) {
+    const tx = -0.9 + i * 0.9;
+    buildQuad([[tx - 0.16, 1.72, -4.69], [tx + 0.16, 1.72, -4.69], [tx + 0.16, 2.02, -4.69], [tx - 0.16, 2.02, -4.69]],
+      matFlat(0xf7efdc), { n: [0, 0, 1], uv: [0, 1, 1, 1, 1, 0, 0, 0] });
+  }
+
+  // bin by the fountain
+  boxAt(5.55, -6.35, 0.46, 0.82, 0.46, { all: MAT.darkMetal, top: MAT.steel3 });
+  buildBox(5.33, 0.82, -6.57, 5.77, 0.86, -6.13, { all: MAT.gold });
+
+  // stacked crates + a broom in the back corner
+  for (let i = 0; i < 3; i++) {
+    boxAt(-6.0, -6.6 - i * 0.05, 0.42, 0.26 + i * 0.02, 0.42, { all: i % 2 ? MAT.red3 : MAT.teal3 }, i * 0.27);
+  }
+  buildBox(5.86, 0, -7.05, 5.9, 1.5, -7.0, { all: MAT.wood2 });
+  boxAt(5.88, -7.02, 0.18, 0.2, 0.1, { all: matFlat(0xc9a24a) }, 0.02);
+}
+
+// --------------------------------------------------------- counter top ------
+function buildCounterDressing() {
+  const y = COUNTER.top;
+  // pie case at the right end of the counter
+  buildBox(4.55, y, -4.42, 5.35, y + 0.06, -4.16, { all: MAT.chrome });
+  buildBox(4.58, y + 0.06, -4.4, 5.32, y + 0.5, -4.18, { all: matFlat(0xd6e8e4), e: false });
+  for (let i = 0; i < 3; i++) boxAt(4.72 + i * 0.24, -4.29, 0.2, 0.16, 0.2, { all: MAT.gold, top: matFlat(0xd8a14a) }, y + 0.08);
+  buildBox(4.55, y + 0.5, -4.42, 5.35, y + 0.54, -4.16, { all: MAT.chrome });
+  // napkin dispenser, ketchup and mustard at the left end
+  boxAt(-5.35, -4.3, 0.24, 0.2, 0.24, { all: MAT.chrome }, y);
+  boxAt(-5.05, -4.3, 0.09, 0.22, 0.09, { all: MAT.red2, top: MAT.red }, y);
+  boxAt(-4.9, -4.3, 0.09, 0.2, 0.09, { all: MAT.gold }, y);
+  // service bell + a compact register mid-counter
+  boxAt(1.6, -4.3, 0.16, 0.1, 0.16, { all: MAT.chrome, top: MAT.gold }, y);
+  buildBox(2.78, y, -4.4, 3.02, y + 0.2, -4.2, { all: MAT.darkMetal, top: MAT.steel2 });
+  boxAt(2.9, -4.3, 0.2, 0.04, 0.16, { all: MAT.steel3 }, y + 0.2);
 }
 function buildTable(tx, tz) {
   boxAt(tx, tz, 1.15, 0.07, 1.15, { all: MAT.white, top: matFlat(0xf7efdc) }, 0.74);
   buildBox(tx - 0.31, 0.7, tz - 0.31, tx + 0.31, 0.74, tz + 0.31, { all: MAT.chrome });
   buildBox(tx - 0.09, 0, tz - 0.09, tx + 0.09, 0.7, tz + 0.09, { all: MAT.chromeDark });
   buildBox(tx - 0.42, 0, tz - 0.42, tx + 0.42, 0.05, tz + 0.42, { all: MAT.chrome });
-  // two chairs facing each other
+  // two chairs facing each other, both usable seats
   chair(tx - 0.95, tz, 1);
   chair(tx + 0.95, tz, -1);
-  // table dressing
-  boxAt(tx - 0.2, tz, 0.22, 0.16, 0.22, { all: MAT.chrome });
-  boxAt(tx + 0.2, tz - 0.1, 0.26, 0.05, 0.34, { all: MAT.white }, 0.81);
+  SEATS.push({ x: tx - 0.95, z: tz, booth: 0 });
+  SEATS.push({ x: tx + 0.95, z: tz, booth: 0 });
+  // table dressing: condiment caddy, napkins, ketchup and mustard
+  boxAt(tx - 0.26, tz + 0.06, 0.16, 0.15, 0.16, { all: MAT.chrome });
+  boxAt(tx - 0.26, tz - 0.12, 0.07, 0.19, 0.07, { all: MAT.red2, top: MAT.red }, 0.81);
+  boxAt(tx - 0.11, tz - 0.1, 0.07, 0.17, 0.07, { all: MAT.gold, top: MAT.gold }, 0.81);
+  boxAt(tx + 0.2, tz - 0.06, 0.26, 0.05, 0.34, { all: MAT.white }, 0.81);
+  boxAt(tx + 0.2, tz - 0.06, 0.2, 0.1, 0.2, { all: MAT.cream2 }, 0.86);
 }
 function chair(x, z, facing) {
   boxAt(x, z, 0.52, 0.06, 0.52, { all: MAT.vinyl, top: MAT.vinyl }, 0.46);
@@ -519,7 +629,83 @@ function collectSky() {
 
 function makeStaticScene() {
   buildWorld();
+  buildKitchenDressing();
+  buildCounterDressing();
   collectSky();
+}
+
+// ------------------------------------------------------- kitchen dressing --
+function buildKitchenDressing() {
+  const z0 = ROOM.z0;
+  // reach-in fridge, left of the grill
+  buildBox(-5.95, 0, z0 + 0.02, -4.95, 2.05, z0 + 0.72, { all: MAT.steel, front: MAT.chrome, top: MAT.steel2 });
+  buildBox(-5.9, 0.06, z0 + 0.72, -5.72, 2.0, z0 + 0.76, { all: MAT.chrome });
+  buildBox(-5.7, 0.5, z0 + 0.73, -5.05, 1.5, z0 + 0.75, { all: MAT.steel3 });
+  buildBox(-5.55, 0.9, z0 + 0.74, -5.5, 1.55, z0 + 0.78, { all: MAT.chrome });
+  buildBox(-5.55, 2.0, z0 + 0.02, -4.95, 2.12, z0 + 0.72, { all: MAT.darkMetal });
+
+  // prep counter right of the fountain, with board, bowl and pans
+  buildBox(4.25, 0, z0 + 0.02, 5.95, 0.06, z0 + 0.8, { all: MAT.steel3 });
+  buildBox(4.3, 0.06, z0 + 0.04, 5.9, 0.9, z0 + 0.74, { all: MAT.steel, top: MAT.steel, front: MAT.chrome });
+  boxAt(5.1, z0 + 0.42, 0.52, 0.03, 0.34, { all: matFlat(0xd8bd8a) }, 0.9);
+  boxAt(4.58, z0 + 0.4, 0.26, 0.12, 0.26, { all: MAT.white, top: matFlat(0xf2e6c8) }, 0.9);
+  for (let i = 0; i < 3; i++) boxAt(5.6, z0 + 0.34, 0.3, 0.05, 0.3, { all: MAT.steel2 }, 0.9 + i * 0.05);
+  // pans hanging under the shelf
+  for (let i = 0; i < 3; i++) {
+    const px = 4.7 + i * 0.42;
+    buildBox(px - 0.02, 1.5, z0 + 0.06, px + 0.02, 1.72, z0 + 0.1, { all: MAT.chrome });
+    boxAt(px, z0 + 0.12, 0.24, 0.03, 0.24, { all: MAT.steel2, top: MAT.darkMetal }, 1.46);
+  }
+
+  // tool rail between the fridge and the grill
+  buildBox(-4.85, 1.62, z0 + 0.06, -4.2, 1.68, z0 + 0.1, { all: MAT.chrome });
+  for (let i = 0; i < 4; i++) {
+    const tx = -4.78 + i * 0.16;
+    buildBox(tx - 0.015, 1.24, z0 + 0.08, tx + 0.015, 1.62, z0 + 0.11, { all: MAT.steel2 });
+    boxAt(tx, z0 + 0.095, 0.06, 0.1, 0.02, { all: MAT.chrome }, 1.14);
+  }
+
+  // pass ledge between the stations and the counter, with plates and a ticket rail
+  buildBox(-2.1, 0.94, -4.78, 2.1, 1.0, -4.62, { all: MAT.steel, top: MAT.chrome });
+  for (let i = 0; i < 4; i++) {
+    boxAt(-1.6 + i * 0.9, -4.7, 0.3, 0.06, 0.3, { all: MAT.white, top: matFlat(0xfaf2e0) }, 1.0);
+    boxAt(-1.6 + i * 0.9, -4.7, 0.24, 0.06, 0.24, { all: MAT.white, top: matFlat(0xfaf2e0) }, 1.06);
+  }
+  buildBox(-2.1, 2.02, -4.72, 2.1, 2.06, -4.66, { all: MAT.chromeDark });
+  for (let i = 0; i < 3; i++) {
+    const tx = -0.9 + i * 0.9;
+    buildQuad([[tx - 0.16, 1.72, -4.69], [tx + 0.16, 1.72, -4.69], [tx + 0.16, 2.02, -4.69], [tx - 0.16, 2.02, -4.69]],
+      matFlat(0xf7efdc), { n: [0, 0, 1], uv: [0, 1, 1, 1, 1, 0, 0, 0] });
+  }
+
+  // bin by the fountain
+  boxAt(5.55, -6.35, 0.46, 0.82, 0.46, { all: MAT.darkMetal, top: MAT.steel3 });
+  buildBox(5.33, 0.82, -6.57, 5.77, 0.86, -6.13, { all: MAT.gold });
+
+  // stacked crates + a broom in the back corner
+  for (let i = 0; i < 3; i++) {
+    boxAt(-6.0, -6.6 - i * 0.05, 0.42, 0.26 + i * 0.02, 0.42, { all: i % 2 ? MAT.red3 : MAT.teal3 }, i * 0.27);
+  }
+  buildBox(5.86, 0, -7.05, 5.9, 1.5, -7.0, { all: MAT.wood2 });
+  boxAt(5.88, -7.02, 0.18, 0.2, 0.1, { all: matFlat(0xc9a24a) }, 0.02);
+}
+
+// --------------------------------------------------------- counter top ------
+function buildCounterDressing() {
+  const y = COUNTER.top;
+  // pie case at the right end of the counter
+  buildBox(4.55, y, -4.42, 5.35, y + 0.06, -4.16, { all: MAT.chrome });
+  buildBox(4.58, y + 0.06, -4.4, 5.32, y + 0.5, -4.18, { all: matFlat(0xd6e8e4), e: false });
+  for (let i = 0; i < 3; i++) boxAt(4.72 + i * 0.24, -4.29, 0.2, 0.16, 0.2, { all: MAT.gold, top: matFlat(0xd8a14a) }, y + 0.08);
+  buildBox(4.55, y + 0.5, -4.42, 5.35, y + 0.54, -4.16, { all: MAT.chrome });
+  // napkin dispenser, ketchup and mustard at the left end
+  boxAt(-5.35, -4.3, 0.24, 0.2, 0.24, { all: MAT.chrome }, y);
+  boxAt(-5.05, -4.3, 0.09, 0.22, 0.09, { all: MAT.red2, top: MAT.red }, y);
+  boxAt(-4.9, -4.3, 0.09, 0.2, 0.09, { all: MAT.gold }, y);
+  // service bell + a compact register mid-counter
+  boxAt(1.6, -4.3, 0.16, 0.1, 0.16, { all: MAT.chrome, top: MAT.gold }, y);
+  buildBox(2.78, y, -4.4, 3.02, y + 0.2, -4.2, { all: MAT.darkMetal, top: MAT.steel2 });
+  boxAt(2.9, -4.3, 0.2, 0.04, 0.16, { all: MAT.steel3 }, y + 0.2);
 }
 
 if (typeof globalThis !== 'undefined') globalThis.__MD_SCENE = { buildWorld, STATIONS, SLOTS, ROOM, COUNTER };

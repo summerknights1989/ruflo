@@ -1,7 +1,7 @@
 // ---------------------------------------------------------------------------
 // MIDNIGHT DINER — core: build id, math, color, bitmap font, pixel helpers
 // ---------------------------------------------------------------------------
-const BUILD = '0.3.0';
+const BUILD = '0.4.0';
 const GAME_TITLE = 'MIDNIGHT DINER';
 
 // ---------------------------------------------------------------- math ----
@@ -51,42 +51,43 @@ function tintHex(hex, tint, amt) {
 
 // Limited palette. Authored once, used everywhere (see GAME_SPEC.md).
 const PAL = {
-  ink: 0x241a16,
-  cream: 0xf1e0bd,
-  cream2: 0xd9c49b,
-  cream3: 0xbca881,
-  white: 0xfff6e2,
-  red: 0xc8483c,
-  red2: 0x93302d,
-  red3: 0x611f20,
-  teal: 0x3e8f86,
-  teal2: 0x2a625d,
-  teal3: 0x1a403e,
-  mint: 0x86c0ae,
-  gold: 0xf2bf4d,
-  amber: 0xffb35c,
-  wood: 0x9a6641,
-  wood2: 0x70462b,
-  wood3: 0x4a2c1c,
-  steel: 0x97a1a8,
-  steel2: 0x646e77,
-  steel3: 0x3b434b,
-  chrome: 0xc8d2d8,
-  night: 0x16223a,
+  // warm burger-joint scheme: toasted cream, mustard, tomato, walnut, teal accent
+  ink: 0x211812,
+  cream: 0xf4e4c4,      // warm wall cream
+  cream2: 0xdcc5a0,
+  cream3: 0xbda57e,
+  white: 0xfff5e4,
+  red: 0xc8482f,        // tomato
+  red2: 0x93301f,
+  red3: 0x5d1d15,
+  teal: 0x327f74,       // enamel accent
+  teal2: 0x215a52,
+  teal3: 0x153a35,
+  mint: 0x93bda8,
+  gold: 0xf2b93f,       // mustard
+  amber: 0xffab52,
+  wood: 0xa56d3d,       // warm oak
+  wood2: 0x7c4c28,
+  wood3: 0x51311a,
+  steel: 0x9ba3a9,
+  steel2: 0x6a737b,
+  steel3: 0x3e464d,
+  chrome: 0xd2dade,
+  night: 0x172338,
   night2: 0x0d1526,
-  purple: 0xb4578f,
-  pink: 0xff77a8,
-  skin1: 0xe9b78d, skin2: 0xc08a5f, skin3: 0x8a5a3a, skin4: 0x6a4128,
-  hair1: 0x2b211c, hair2: 0x6b4423, hair3: 0xdcc47c, hair4: 0xa8392f, hair5: 0x8d8f96,
-  lettuce: 0x7cb04a,
-  bun: 0xd99a55,
-  bun2: 0xb87a3d,
-  patty: 0x6b3a22,
-  cheese: 0xf5c445,
-  fries: 0xf3c860,
-  cup: 0xd94f43,
-  cola: 0x3a1d14,
-  shadow: 0x140f0d,
+  purple: 0xa8558c,
+  pink: 0xff7fa6,
+  skin1: 0xefbf95, skin2: 0xc68f62, skin3: 0x8d5c3a, skin4: 0x6b4227,
+  hair1: 0x2c211a, hair2: 0x6f4623, hair3: 0xe0c77e, hair4: 0xa73c2f, hair5: 0x8e9096,
+  lettuce: 0x7fb44b,
+  bun: 0xdb9c56,
+  bun2: 0xbb7c3d,
+  patty: 0x6e3c22,
+  cheese: 0xf6c646,
+  fries: 0xf5cb63,
+  cup: 0xd9503f,
+  cola: 0x3b1e14,
+  shadow: 0x15100c,
 };
 
 // ---------------------------------------------------------------- font ----

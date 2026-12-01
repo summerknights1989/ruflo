@@ -2,7 +2,7 @@
 
 Guide: **HTML EII V16.4** (neo-retro production guide) — the preview URL is for play only,
 the artifact ships as a commit-pinned GitHub raw link with the file page as fallback
-Build: `0.3.0` (single `BUILD` constant in `src/10_core.js`; shown on the title screen)
+Build: `0.4.0` (single `BUILD` constant in `src/10_core.js`; shown on the title screen)
 Stage: **3/5 — Procedural Assets & Game Feel** (playable slice, art pass in progress)
 Working base: `games/midnight-diner/index.html` (generated from `src/` by `tools/build.mjs`)
 Status: playable prototype — one shift, endless guests, three stations, scoring, pause, game over.
@@ -36,6 +36,18 @@ Status: playable prototype — one shift, endless guests, three stations, scorin
 - Dev knobs: `?dev=1&speed=&patience=&spawn=&zone=&level=&sharp=0|1|2&touch=1&mute=1`
 
 ## Art direction
+- Warm burger-joint scheme: toasted cream walls with a fine mustard pinstripe, tomato red
+  checkered floor, tufted red vinyl booths, walnut counter and chairs, cream subway tile in the
+  kitchen, chrome and brass fittings, teal as the only cool accent
+- Dining room: six tables with condiment caddies and napkins, four tufted booths, framed pictures,
+  a jukebox, plants, a coat rack, a standing menu board, pendant lamps over every table
+- Kitchen: reach-in fridge, steel prep counter with board, bowl and stacked pans, hanging pan
+  rail, tool rail, ticket rail, a pass ledge with plates, a bin, stacked crates
+- Counter top dressing: pie case, napkin dispenser, ketchup and mustard, service bell, register
+
+## Service
+- A served guest walks to a free chair or booth bench, sits down, eats for 3-6 s, then leaves
+- Patience drains at half speed; the room seats 20, so a busy shift fills the dining room
 - Neo-retro pixel 3D: 320×180 software framebuffer, nearest-neighbour upscale, hard edges
 - Palette `PAL` in `src/10_core.js`: cream / diner red / teal tile / chrome / warm amber
 - Procedural only: textures, characters, icons and type are drawn in code, no image files

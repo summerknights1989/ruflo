@@ -23,6 +23,9 @@ node tools/serve.mjs 8099     # no-cache, serves the game on every path
 | Fullscreen | START / pause menu | START / rotate gate |
 | Mute | `M` | SOUND ON/OFF button |
 
+Served guests walk to a table, sit down and eat before leaving. Patience drains at half speed so
+the room stays busy without punishing you.
+
 A shift runs ten minutes, 7:00 AM to 11:00 PM: the sky outside slides from morning through noon
 and dusk to night, and the room's light cools with it. Closing time ends the shift on its own.
 Guests walk in from the door with a two-step cycle (legs, swinging arms, a hop between steps).

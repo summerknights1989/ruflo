@@ -53,20 +53,20 @@ const TEX = {};
 
 // --- diner floor: cream field tiles with red accents ----------------------
 TEX.floor = mkTex(32, 32, (t) => {
-  const cell = 8;
+  // classic diner checker: toasted cream against tomato, thin worn grout
+  const cell = 16;
   for (let y = 0; y < 32; y++) {
     for (let x = 0; x < 32; x++) {
-      const gx = x % cell, gy = y % cell;
       const cx = (x / cell) | 0, cy = (y / cell) | 0;
-      let hex;
-      if (gx === 0 || gy === 0) hex = 0xb59c74;                     // grout
+      const gx = x % cell, gy = y % cell;
+      let hex = (cx + cy) % 2 === 0 ? 0xf0dfba : 0xa83c28;
+      if (gx === 0 || gy === 0) hex = 0xc9b48f;
       else {
-        const accent = ((cx + cy * 3) % 4 === 0) && cx % 2 === 0;
-        const base = accent ? PAL.red : (cx + cy) % 2 === 0 ? PAL.cream : 0xe8d6b0;
-        const n = hash2(x, y, 3) * 0.1 - 0.05;
-        hex = shadeHex(base, 1 + n);
-        if (gx === 1 && gy === 1) hex = shadeHex(base, 1.14);       // tile sheen
-        if (gx === cell - 1 || gy === cell - 1) hex = shadeHex(base, 0.9);
+        const n = hash2(x, y, 3) * 0.09 - 0.045;
+        hex = shadeHex(hex, 1 + n);
+        if (gx === 1 || gy === 1) hex = shadeHex(hex, 1.07);
+        if (gx === cell - 1 || gy === cell - 1) hex = shadeHex(hex, 0.9);
+        if (hash2(x, y, 31) > 0.972) hex = shadeHex(hex, 0.86);   // scuff
       }
       tPix(t, x, y, hex);
     }
@@ -75,28 +75,32 @@ TEX.floor = mkTex(32, 32, (t) => {
 
 // --- kitchen floor: grey quarry tile --------------------------------------
 TEX.floorKitchen = mkTex(32, 32, (t) => {
+  // warm quarry tile, greasy sheen in the corners
   for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) {
     const gx = x % 16, gy = y % 16;
-    let hex = ((x >> 4) + (y >> 4)) % 2 ? 0x6a6a6e : 0x5d5d62;
-    if (gx === 0 || gy === 0) hex = 0x3f4045;
-    else if (gx < 3 || gy < 3) hex = shadeHex(hex, 1.12);
+    let hex = ((x >> 4) + (y >> 4)) % 2 ? 0x7b6152 : 0x6e5546;
+    if (gx === 0 || gy === 0) hex = 0xc2ac8b;
+    else if (gx < 2 || gy < 2) hex = shadeHex(hex, 1.1);
+    else if (gx > 13 || gy > 13) hex = shadeHex(hex, 0.92);
     const n = hash2(x, y, 9);
-    if (n > 0.955) hex = shadeHex(hex, 0.8);
+    if (n > 0.955) hex = shadeHex(hex, 0.82);
     tPix(t, x, y, hex);
   }
 });
 
 // --- mint subway tile (kitchen backsplash + dining wainscot) --------------
 TEX.tile = mkTex(32, 32, (t) => {
+  // cream subway tile with a teal-dark grout: the backsplash everywhere
   for (let y = 0; y < 32; y++) {
     const row = (y / 8) | 0;
     for (let x = 0; x < 32; x++) {
       const off = row % 2 ? 8 : 0;
       const gx = (x + off) % 16, gy = y % 8;
-      let hex = (row % 2) ? 0x4d7d76 : 0x548781;
-      if (gx === 0 || gy === 0) hex = 0x27403e;
-      else if (gy === 1) hex = shadeHex(hex, 1.16);
-      else if (gy === 6) hex = shadeHex(hex, 0.88);
+      let hex = 0xeadcc0;
+      if (gx === 0 || gy === 0) hex = 0x6d6152;
+      else if (gy === 1) hex = 0xfff4dd;
+      else if (gy === 6 || gy === 7) hex = shadeHex(hex, 0.93);
+      else if (gx === 1) hex = shadeHex(hex, 1.04);
       tPix(t, x, y, hex);
     }
   }
@@ -104,11 +108,15 @@ TEX.tile = mkTex(32, 32, (t) => {
 
 // --- dining wall: cream with teal pinstripes ------------------------------
 TEX.wall = mkTex(32, 32, (t) => {
+  // warm cream paper with a mustard pinstripe and a faint woven tooth
   for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) {
     let hex = PAL.cream;
-    if (x % 16 === 0) hex = 0x8fb0a2;
-    else if (x % 16 === 1) hex = 0xd6c8a8;
-    const n = hash2(x, y, 5) * 0.06 - 0.03;
+    if (x % 16 === 0) hex = 0xd9ab52;          // soft mustard pinstripe
+    else if (x % 16 === 1) hex = 0xe9d4ab;
+    else if (x % 16 === 8) hex = 0xefdcb6;
+    else if (x % 16 === 9) hex = 0xf7e8cb;
+    const n = hash2(x, y, 5) * 0.05 - 0.025;
+    if (hash2(x, y, 12) > 0.93) hex = shadeHex(hex, 0.97);
     tPix(t, x, y, shadeHex(hex, 1 + n));
   }
 });
@@ -140,9 +148,10 @@ TEX.steel = mkTex(32, 32, (t) => {
 // --- ceiling: acoustic panels -------------------------------------------
 TEX.ceiling = mkTex(32, 32, (t) => {
   for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) {
-    let hex = 0xe4dbc6;
-    if (x % 16 === 0 || y % 16 === 0) hex = 0xa89e8a;
-    else if (hash2(x, y, 21) > 0.93) hex = 0xc0b69e;
+    let hex = 0xe9dfc8;
+    if (x % 16 === 0 || y % 16 === 0) hex = 0xa2957d;
+    else if (hash2(x, y, 21) > 0.93) hex = 0xc7bba0;
+    else if (x % 16 === 1 || y % 16 === 1) hex = 0xf3ead6;
     tPix(t, x, y, hex);
   }
 });
@@ -191,13 +200,17 @@ TEX.menu = mkTex(64, 32, (t) => {
 
 // --- red vinyl booth -----------------------------------------------------
 TEX.vinyl = mkTex(32, 32, (t) => {
+  // tufted booth vinyl: deep tomato with button dimples
   for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) {
-    let hex = PAL.red2;
-    const sew = x % 8 === 0;
-    if (sew) hex = 0x5c1d1e;
-    else if (x % 8 === 4) hex = shadeHex(PAL.red, 1.06);
-    const g = clamp(1 - y / 40, 0.7, 1.1);
-    tPix(t, x, y, shadeHex(hex, g + hash2(x, y, 41) * 0.06));
+    let hex = 0xa8402c;
+    const dx = x % 16, dy = y % 16;
+    const d = Math.hypot(dx - 8, dy - 8);
+    if (d > 7.2) hex = 0x6d2418;
+    else if (d < 1.2) hex = 0x5a1c12;
+    else if (d < 2.4) hex = shadeHex(hex, 1.16);
+    else if (d > 6.2) hex = shadeHex(hex, 0.88);
+    const n = hash2(x, y, 41) * 0.05 - 0.02;
+    tPix(t, x, y, shadeHex(hex, 1 + n));
   }
 });
 
@@ -401,10 +414,85 @@ function makePerson(opts) {
   return t;
 }
 
+// Seated customer: torso, lap and shins packed low in the canvas so the sprite
+// can be drawn from chair height and still read as someone at a table.
+function makeSitter(opts) {
+  const { shirt, pants, skin, hair, style = 0, bite = 0 } = opts;
+  const t = newBuf(PERSON_W, PERSON_H);
+  const PX = (x, y, hex) => bPix(t, x, y, C(hex));
+  const RC = (x, y, w, h, hex) => bRect(t, x, y, w, h, C(hex));
+  const EL = (cx2, cy2, rx, ry, hex) => bEllipse(t, cx2, cy2, rx, ry, C(hex));
+  const cx = 16;
+  const skinLo = shadeHex(skin, 0.84);
+  const shirtHi = shadeHex(shirt, 1.12);
+  const shirtLo = shadeHex(shirt, 0.76);
+  const pantsLo = shadeHex(pants, 0.78);
+
+  // shins + shoes on the floor
+  for (let y = 53; y < 61; y++) {
+    for (let x = 12; x < 16; x++) PX(x, y, x < 14 ? pants : pantsLo);
+    for (let x = 16; x < 20; x++) PX(x, y, x < 18 ? pants : pantsLo);
+  }
+  RC(11, 60, 5, 3, 0x2b2420);
+  RC(16, 60, 5, 3, 0x231d1a);
+  // lap: thighs running forward
+  RC(9, 46, 14, 8, pants);
+  for (let x = 9; x < 23; x++) PX(x, 46, shadeHex(pants, 1.08));
+  for (let x = 9; x < 23; x++) PX(x, 53, pantsLo);
+
+  // torso
+  for (let y = 24; y < 47; y++) {
+    const widen = y > 30 ? 0 : 1;
+    for (let x = 10 - widen; x < 23 + widen; x++) {
+      let c = shirt;
+      if (x < 13) c = shirtHi;
+      else if (x > 19) c = shirtLo;
+      PX(x, y, c);
+    }
+  }
+  for (let x = 13; x < 20; x++) PX(x, 24, shadeHex(shirt, 1.18));
+  for (let y = 25; y < 32; y++) PX(16, y, shirtLo);
+
+  // left arm resting on the lap
+  for (let y = 28; y < 44; y++) RC(8, y, 2, 1, y < 34 ? shirt : skin);
+  RC(8, 44, 2, 3, skin);
+  // right arm: elbow on the table, hand up to the mouth when biting
+  if (bite) {
+    for (let y = 28; y < 34; y++) RC(23, y, 2, 1, y < 32 ? shirt : skin);
+    RC(21, 26, 3, 3, skin); PX(21, 25, skinLo);
+  } else {
+    for (let y = 28; y < 45; y++) RC(23, y, 2, 1, y < 35 ? shirtLo : skinLo);
+    RC(23, 45, 2, 3, skinLo);
+  }
+
+  // neck + head
+  RC(15, 21, 3, 3, skinLo);
+  EL(cx, 15, 5, 6, skin);
+  for (let y = 9; y < 22; y++) for (let x = 11; x < 22; x++) {
+    const dx = (x - cx) / 5, dy = (y - 15) / 6;
+    if (dx * dx + dy * dy <= 1 && dx > 0.4) PX(x, y, skinLo);
+  }
+  PX(10, 16, skinLo); PX(21, 16, skinLo);
+
+  if (style === 0) { EL(cx, 11, 5, 4, hair); for (let x = 11; x < 22; x++) if (hash2(x, 1, 77) > 0.35) PX(x, 13, hair); }
+  else if (style === 1) { EL(cx, 11, 5, 3, hair); EL(cx, 8, 2, 2, hair); }
+  else if (style === 2) { EL(cx, 11, 6, 4, hair); for (let y = 11; y < 26; y++) { RC(9, y, 2, 1, hair); RC(21, y, 2, 1, hair); } }
+  else if (style === 3) { RC(10, 9, 12, 4, 0x3f6f8f); RC(10, 12, 14, 1, 0x2f5570); }
+  else { EL(cx, 11, 7, 5, hair); EL(cx, 14, 6, 3, hair); }
+
+  // face: eyes, then chewing or smiling
+  PX(13, 15, PAL.ink); PX(18, 15, PAL.ink);
+  PX(13, 16, PAL.ink); PX(18, 16, PAL.ink);
+  if (bite) RC(15, 19, 3, 2, 0x7a3a2e);
+  else RC(15, 19, 2, 1, 0x8a4a3a);
+  return t;
+}
+
 // Pre-render the cast: neutral idle (2 bob frames), happy, angry.
 const PERSON_FRAMES = CUSTOMERS.map((c) => ({
   idle: [makePerson({ ...c, mood: 0, bob: 0 }), makePerson({ ...c, mood: 0, bob: 1 })],
   walk: [makePerson({ ...c, mood: 0, bob: 0, pose: 1 }), makePerson({ ...c, mood: 0, bob: 1, pose: 2 })],
+  sit: [makeSitter({ ...c, bite: 0 }), makeSitter({ ...c, bite: 1 })],
   happy: makePerson({ ...c, mood: 1, bob: 1 }),
   angry: makePerson({ ...c, mood: 2, bob: 0 }),
 }));

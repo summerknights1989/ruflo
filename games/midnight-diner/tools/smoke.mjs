@@ -164,12 +164,14 @@ console.log('\nMIDNIGHT DINER — smoke tests\n');
   step(MD, 0.05);
   MD.IN.hold = false;
   step(MD, 0.05);
-  ok('full order is served', guest.state === 'happy', `state=${guest.state}`);
+  ok('full order is served', guest.state === 'toseat', `state=${guest.state}`);
   ok('score is awarded', G.score > 0, `$${G.score}`);
   ok('tray is cleared on serve', G.tray.length === 0, `${G.tray.length} left`);
   ok('streak and stats update', G.streak === 1 && G.stats.served === 1);
   step(MD, 2.5);
-  ok('happy guest leaves the counter', G.customers.length <= 1);
+  ok('served guest walks to a table', guest.state === 'eat' || guest.state === 'toseat', guest.state);
+  step(MD, 3.0);
+  ok('guest sits down to eat', guest.state === 'eat' || guest.state === 'leave', guest.state);
 }
 
 // ------------------------------------------------------------- patience ----
@@ -181,10 +183,12 @@ console.log('\nMIDNIGHT DINER — smoke tests\n');
   G.customers.push({ slot: 0, variant: 1, order: ['fries'], patience: 1.0, maxPatience: 20, state: 'wait', st: 0,
     x: s.x, z: s.z, path: [[s.x, s.z]], wp: 0, animT: 0, mood: 0, flash: 0 });
   const hearts0 = G.hearts;
-  step(MD, 1.4);
+  step(MD, 3.2);
   ok('patience running out costs a heart', G.hearts === hearts0 - 1, `${G.hearts}`);
   ok('angry guest resets the streak', G.streak === 0);
-  ok('angry state shows on the guest', G.customers.length === 0 || G.customers[0].state === 'angry');
+  ok('angry state shows on the guest',
+    G.customers.length === 0 || G.customers[0].state === 'angry' || G.customers[0].state === 'leave',
+    G.customers.length ? G.customers[0].state : 'gone');
 }
 
 // ------------------------------------------------------------ game over ----
@@ -270,7 +274,7 @@ console.log('\nMIDNIGHT DINER — smoke tests\n');
     step(MD, 0.05);
     MD.IN.hold = false;
     step(MD, 0.05);
-    ok('complete loop serves the full order', guest.state === 'happy', guest.state);
+    ok('complete loop serves the full order', guest.state === 'toseat', guest.state);
     ok('complete loop pays out', G.score > 0, '$' + G.score);
   }
 }

@@ -357,7 +357,7 @@ if (!HEADLESS) {
 // --------------------------------------------------------------- test api --
 const API = {
   REN, APP, G, P, IN, KNOBS, UI, TEX, PAL, ICON, STATIONS, SLOTS, ROOM, COUNTER,
-  PERSON_FRAMES, SKY, LIGHTS,
+  PERSON_FRAMES, SKY, LIGHTS, SEATS,
   layout, renderFrame, startLoop, buildWorld, startGame, resetShift,
   applyDaylight, clockText, collectSky,
   setTouch: (v) => { TOUCH = !!v; },

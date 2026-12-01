@@ -59,7 +59,7 @@
 // ---------------------------------------------------------------------------
 // MIDNIGHT DINER — core: build id, math, color, bitmap font, pixel helpers
 // ---------------------------------------------------------------------------
-const BUILD = '0.3.0';
+const BUILD = '0.4.0';
 const GAME_TITLE = 'MIDNIGHT DINER';
 
 // ---------------------------------------------------------------- math ----
@@ -109,42 +109,43 @@ function tintHex(hex, tint, amt) {
 
 // Limited palette. Authored once, used everywhere (see GAME_SPEC.md).
 const PAL = {
-  ink: 0x241a16,
-  cream: 0xf1e0bd,
-  cream2: 0xd9c49b,
-  cream3: 0xbca881,
-  white: 0xfff6e2,
-  red: 0xc8483c,
-  red2: 0x93302d,
-  red3: 0x611f20,
-  teal: 0x3e8f86,
-  teal2: 0x2a625d,
-  teal3: 0x1a403e,
-  mint: 0x86c0ae,
-  gold: 0xf2bf4d,
-  amber: 0xffb35c,
-  wood: 0x9a6641,
-  wood2: 0x70462b,
-  wood3: 0x4a2c1c,
-  steel: 0x97a1a8,
-  steel2: 0x646e77,
-  steel3: 0x3b434b,
-  chrome: 0xc8d2d8,
-  night: 0x16223a,
+  // warm burger-joint scheme: toasted cream, mustard, tomato, walnut, teal accent
+  ink: 0x211812,
+  cream: 0xf4e4c4,      // warm wall cream
+  cream2: 0xdcc5a0,
+  cream3: 0xbda57e,
+  white: 0xfff5e4,
+  red: 0xc8482f,        // tomato
+  red2: 0x93301f,
+  red3: 0x5d1d15,
+  teal: 0x327f74,       // enamel accent
+  teal2: 0x215a52,
+  teal3: 0x153a35,
+  mint: 0x93bda8,
+  gold: 0xf2b93f,       // mustard
+  amber: 0xffab52,
+  wood: 0xa56d3d,       // warm oak
+  wood2: 0x7c4c28,
+  wood3: 0x51311a,
+  steel: 0x9ba3a9,
+  steel2: 0x6a737b,
+  steel3: 0x3e464d,
+  chrome: 0xd2dade,
+  night: 0x172338,
   night2: 0x0d1526,
-  purple: 0xb4578f,
-  pink: 0xff77a8,
-  skin1: 0xe9b78d, skin2: 0xc08a5f, skin3: 0x8a5a3a, skin4: 0x6a4128,
-  hair1: 0x2b211c, hair2: 0x6b4423, hair3: 0xdcc47c, hair4: 0xa8392f, hair5: 0x8d8f96,
-  lettuce: 0x7cb04a,
-  bun: 0xd99a55,
-  bun2: 0xb87a3d,
-  patty: 0x6b3a22,
-  cheese: 0xf5c445,
-  fries: 0xf3c860,
-  cup: 0xd94f43,
-  cola: 0x3a1d14,
-  shadow: 0x140f0d,
+  purple: 0xa8558c,
+  pink: 0xff7fa6,
+  skin1: 0xefbf95, skin2: 0xc68f62, skin3: 0x8d5c3a, skin4: 0x6b4227,
+  hair1: 0x2c211a, hair2: 0x6f4623, hair3: 0xe0c77e, hair4: 0xa73c2f, hair5: 0x8e9096,
+  lettuce: 0x7fb44b,
+  bun: 0xdb9c56,
+  bun2: 0xbb7c3d,
+  patty: 0x6e3c22,
+  cheese: 0xf6c646,
+  fries: 0xf5cb63,
+  cup: 0xd9503f,
+  cola: 0x3b1e14,
+  shadow: 0x15100c,
 };
 
 // ---------------------------------------------------------------- font ----
@@ -392,20 +393,20 @@ const TEX = {};
 
 // --- diner floor: cream field tiles with red accents ----------------------
 TEX.floor = mkTex(32, 32, (t) => {
-  const cell = 8;
+  // classic diner checker: toasted cream against tomato, thin worn grout
+  const cell = 16;
   for (let y = 0; y < 32; y++) {
     for (let x = 0; x < 32; x++) {
-      const gx = x % cell, gy = y % cell;
       const cx = (x / cell) | 0, cy = (y / cell) | 0;
-      let hex;
-      if (gx === 0 || gy === 0) hex = 0xb59c74;                     // grout
+      const gx = x % cell, gy = y % cell;
+      let hex = (cx + cy) % 2 === 0 ? 0xf0dfba : 0xa83c28;
+      if (gx === 0 || gy === 0) hex = 0xc9b48f;
       else {
-        const accent = ((cx + cy * 3) % 4 === 0) && cx % 2 === 0;
-        const base = accent ? PAL.red : (cx + cy) % 2 === 0 ? PAL.cream : 0xe8d6b0;
-        const n = hash2(x, y, 3) * 0.1 - 0.05;
-        hex = shadeHex(base, 1 + n);
-        if (gx === 1 && gy === 1) hex = shadeHex(base, 1.14);       // tile sheen
-        if (gx === cell - 1 || gy === cell - 1) hex = shadeHex(base, 0.9);
+        const n = hash2(x, y, 3) * 0.09 - 0.045;
+        hex = shadeHex(hex, 1 + n);
+        if (gx === 1 || gy === 1) hex = shadeHex(hex, 1.07);
+        if (gx === cell - 1 || gy === cell - 1) hex = shadeHex(hex, 0.9);
+        if (hash2(x, y, 31) > 0.972) hex = shadeHex(hex, 0.86);   // scuff
       }
       tPix(t, x, y, hex);
     }
@@ -414,28 +415,32 @@ TEX.floor = mkTex(32, 32, (t) => {
 
 // --- kitchen floor: grey quarry tile --------------------------------------
 TEX.floorKitchen = mkTex(32, 32, (t) => {
+  // warm quarry tile, greasy sheen in the corners
   for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) {
     const gx = x % 16, gy = y % 16;
-    let hex = ((x >> 4) + (y >> 4)) % 2 ? 0x6a6a6e : 0x5d5d62;
-    if (gx === 0 || gy === 0) hex = 0x3f4045;
-    else if (gx < 3 || gy < 3) hex = shadeHex(hex, 1.12);
+    let hex = ((x >> 4) + (y >> 4)) % 2 ? 0x7b6152 : 0x6e5546;
+    if (gx === 0 || gy === 0) hex = 0xc2ac8b;
+    else if (gx < 2 || gy < 2) hex = shadeHex(hex, 1.1);
+    else if (gx > 13 || gy > 13) hex = shadeHex(hex, 0.92);
     const n = hash2(x, y, 9);
-    if (n > 0.955) hex = shadeHex(hex, 0.8);
+    if (n > 0.955) hex = shadeHex(hex, 0.82);
     tPix(t, x, y, hex);
   }
 });
 
 // --- mint subway tile (kitchen backsplash + dining wainscot) --------------
 TEX.tile = mkTex(32, 32, (t) => {
+  // cream subway tile with a teal-dark grout: the backsplash everywhere
   for (let y = 0; y < 32; y++) {
     const row = (y / 8) | 0;
     for (let x = 0; x < 32; x++) {
       const off = row % 2 ? 8 : 0;
       const gx = (x + off) % 16, gy = y % 8;
-      let hex = (row % 2) ? 0x4d7d76 : 0x548781;
-      if (gx === 0 || gy === 0) hex = 0x27403e;
-      else if (gy === 1) hex = shadeHex(hex, 1.16);
-      else if (gy === 6) hex = shadeHex(hex, 0.88);
+      let hex = 0xeadcc0;
+      if (gx === 0 || gy === 0) hex = 0x6d6152;
+      else if (gy === 1) hex = 0xfff4dd;
+      else if (gy === 6 || gy === 7) hex = shadeHex(hex, 0.93);
+      else if (gx === 1) hex = shadeHex(hex, 1.04);
       tPix(t, x, y, hex);
     }
   }
@@ -443,11 +448,15 @@ TEX.tile = mkTex(32, 32, (t) => {
 
 // --- dining wall: cream with teal pinstripes ------------------------------
 TEX.wall = mkTex(32, 32, (t) => {
+  // warm cream paper with a mustard pinstripe and a faint woven tooth
   for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) {
     let hex = PAL.cream;
-    if (x % 16 === 0) hex = 0x8fb0a2;
-    else if (x % 16 === 1) hex = 0xd6c8a8;
-    const n = hash2(x, y, 5) * 0.06 - 0.03;
+    if (x % 16 === 0) hex = 0xd9ab52;          // soft mustard pinstripe
+    else if (x % 16 === 1) hex = 0xe9d4ab;
+    else if (x % 16 === 8) hex = 0xefdcb6;
+    else if (x % 16 === 9) hex = 0xf7e8cb;
+    const n = hash2(x, y, 5) * 0.05 - 0.025;
+    if (hash2(x, y, 12) > 0.93) hex = shadeHex(hex, 0.97);
     tPix(t, x, y, shadeHex(hex, 1 + n));
   }
 });
@@ -479,9 +488,10 @@ TEX.steel = mkTex(32, 32, (t) => {
 // --- ceiling: acoustic panels -------------------------------------------
 TEX.ceiling = mkTex(32, 32, (t) => {
   for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) {
-    let hex = 0xe4dbc6;
-    if (x % 16 === 0 || y % 16 === 0) hex = 0xa89e8a;
-    else if (hash2(x, y, 21) > 0.93) hex = 0xc0b69e;
+    let hex = 0xe9dfc8;
+    if (x % 16 === 0 || y % 16 === 0) hex = 0xa2957d;
+    else if (hash2(x, y, 21) > 0.93) hex = 0xc7bba0;
+    else if (x % 16 === 1 || y % 16 === 1) hex = 0xf3ead6;
     tPix(t, x, y, hex);
   }
 });
@@ -530,13 +540,17 @@ TEX.menu = mkTex(64, 32, (t) => {
 
 // --- red vinyl booth -----------------------------------------------------
 TEX.vinyl = mkTex(32, 32, (t) => {
+  // tufted booth vinyl: deep tomato with button dimples
   for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) {
-    let hex = PAL.red2;
-    const sew = x % 8 === 0;
-    if (sew) hex = 0x5c1d1e;
-    else if (x % 8 === 4) hex = shadeHex(PAL.red, 1.06);
-    const g = clamp(1 - y / 40, 0.7, 1.1);
-    tPix(t, x, y, shadeHex(hex, g + hash2(x, y, 41) * 0.06));
+    let hex = 0xa8402c;
+    const dx = x % 16, dy = y % 16;
+    const d = Math.hypot(dx - 8, dy - 8);
+    if (d > 7.2) hex = 0x6d2418;
+    else if (d < 1.2) hex = 0x5a1c12;
+    else if (d < 2.4) hex = shadeHex(hex, 1.16);
+    else if (d > 6.2) hex = shadeHex(hex, 0.88);
+    const n = hash2(x, y, 41) * 0.05 - 0.02;
+    tPix(t, x, y, shadeHex(hex, 1 + n));
   }
 });
 
@@ -740,10 +754,85 @@ function makePerson(opts) {
   return t;
 }
 
+// Seated customer: torso, lap and shins packed low in the canvas so the sprite
+// can be drawn from chair height and still read as someone at a table.
+function makeSitter(opts) {
+  const { shirt, pants, skin, hair, style = 0, bite = 0 } = opts;
+  const t = newBuf(PERSON_W, PERSON_H);
+  const PX = (x, y, hex) => bPix(t, x, y, C(hex));
+  const RC = (x, y, w, h, hex) => bRect(t, x, y, w, h, C(hex));
+  const EL = (cx2, cy2, rx, ry, hex) => bEllipse(t, cx2, cy2, rx, ry, C(hex));
+  const cx = 16;
+  const skinLo = shadeHex(skin, 0.84);
+  const shirtHi = shadeHex(shirt, 1.12);
+  const shirtLo = shadeHex(shirt, 0.76);
+  const pantsLo = shadeHex(pants, 0.78);
+
+  // shins + shoes on the floor
+  for (let y = 53; y < 61; y++) {
+    for (let x = 12; x < 16; x++) PX(x, y, x < 14 ? pants : pantsLo);
+    for (let x = 16; x < 20; x++) PX(x, y, x < 18 ? pants : pantsLo);
+  }
+  RC(11, 60, 5, 3, 0x2b2420);
+  RC(16, 60, 5, 3, 0x231d1a);
+  // lap: thighs running forward
+  RC(9, 46, 14, 8, pants);
+  for (let x = 9; x < 23; x++) PX(x, 46, shadeHex(pants, 1.08));
+  for (let x = 9; x < 23; x++) PX(x, 53, pantsLo);
+
+  // torso
+  for (let y = 24; y < 47; y++) {
+    const widen = y > 30 ? 0 : 1;
+    for (let x = 10 - widen; x < 23 + widen; x++) {
+      let c = shirt;
+      if (x < 13) c = shirtHi;
+      else if (x > 19) c = shirtLo;
+      PX(x, y, c);
+    }
+  }
+  for (let x = 13; x < 20; x++) PX(x, 24, shadeHex(shirt, 1.18));
+  for (let y = 25; y < 32; y++) PX(16, y, shirtLo);
+
+  // left arm resting on the lap
+  for (let y = 28; y < 44; y++) RC(8, y, 2, 1, y < 34 ? shirt : skin);
+  RC(8, 44, 2, 3, skin);
+  // right arm: elbow on the table, hand up to the mouth when biting
+  if (bite) {
+    for (let y = 28; y < 34; y++) RC(23, y, 2, 1, y < 32 ? shirt : skin);
+    RC(21, 26, 3, 3, skin); PX(21, 25, skinLo);
+  } else {
+    for (let y = 28; y < 45; y++) RC(23, y, 2, 1, y < 35 ? shirtLo : skinLo);
+    RC(23, 45, 2, 3, skinLo);
+  }
+
+  // neck + head
+  RC(15, 21, 3, 3, skinLo);
+  EL(cx, 15, 5, 6, skin);
+  for (let y = 9; y < 22; y++) for (let x = 11; x < 22; x++) {
+    const dx = (x - cx) / 5, dy = (y - 15) / 6;
+    if (dx * dx + dy * dy <= 1 && dx > 0.4) PX(x, y, skinLo);
+  }
+  PX(10, 16, skinLo); PX(21, 16, skinLo);
+
+  if (style === 0) { EL(cx, 11, 5, 4, hair); for (let x = 11; x < 22; x++) if (hash2(x, 1, 77) > 0.35) PX(x, 13, hair); }
+  else if (style === 1) { EL(cx, 11, 5, 3, hair); EL(cx, 8, 2, 2, hair); }
+  else if (style === 2) { EL(cx, 11, 6, 4, hair); for (let y = 11; y < 26; y++) { RC(9, y, 2, 1, hair); RC(21, y, 2, 1, hair); } }
+  else if (style === 3) { RC(10, 9, 12, 4, 0x3f6f8f); RC(10, 12, 14, 1, 0x2f5570); }
+  else { EL(cx, 11, 7, 5, hair); EL(cx, 14, 6, 3, hair); }
+
+  // face: eyes, then chewing or smiling
+  PX(13, 15, PAL.ink); PX(18, 15, PAL.ink);
+  PX(13, 16, PAL.ink); PX(18, 16, PAL.ink);
+  if (bite) RC(15, 19, 3, 2, 0x7a3a2e);
+  else RC(15, 19, 2, 1, 0x8a4a3a);
+  return t;
+}
+
 // Pre-render the cast: neutral idle (2 bob frames), happy, angry.
 const PERSON_FRAMES = CUSTOMERS.map((c) => ({
   idle: [makePerson({ ...c, mood: 0, bob: 0 }), makePerson({ ...c, mood: 0, bob: 1 })],
   walk: [makePerson({ ...c, mood: 0, bob: 0, pose: 1 }), makePerson({ ...c, mood: 0, bob: 1, pose: 2 })],
+  sit: [makeSitter({ ...c, bite: 0 }), makeSitter({ ...c, bite: 1 })],
   happy: makePerson({ ...c, mood: 1, bob: 1 }),
   angry: makePerson({ ...c, mood: 2, bob: 0 }),
 }));
@@ -1355,8 +1444,8 @@ const SLOTS = [
 const MAT = {
   floor: matTex(TEX.floor, 1 / 0.8),
   floorK: matTex(TEX.floorKitchen, 1 / 1.2),
-  tile: matTex(TEX.tile, 2),
-  wall: matTex(TEX.wall, 1),
+  tile: matTex(TEX.tile, 3),
+  wall: matTex(TEX.wall, 2.4),   // fine pinstripe, ~10 cm apart
   ceil: matTex(TEX.ceiling, 1 / 1.6),
   wood: matTex(TEX.wood, 1),
   steel: matTex(TEX.steel, 1.6),
@@ -1423,6 +1512,7 @@ function pendantLamp(x, z, y = 2.55) {
 }
 
 const SKY = [];          // window/sky panes recoloured by the time of day
+const SEATS = [];        // chair/booth positions customers sit at to eat
 
 function buildWorld() {
   SKY.length = 0;
@@ -1563,12 +1653,10 @@ function buildWorld() {
   buildBox(-4.25, 1.98, ROOM.z0 + 0.02, -1.75, 2.05, ROOM.z0 + 0.7, { all: MAT.darkMetal });
 
   // ----------------------------------------------------------- dining room --
-  const tables = [[-3.6, -0.9], [3.6, -0.9], [-3.6, 2.1], [3.6, 2.1]];
+  SEATS.length = 0;
+  const tables = [[-4.15, -1.0], [4.15, -1.0], [-4.15, 2.4], [4.15, 2.4], [-4.15, 5.1], [-0.7, 5.5]];
   for (const [tx, tz] of tables) buildTable(tx, tz);
-  pendantLamp(-3.6, -0.9);
-  pendantLamp(3.6, -0.9);
-  pendantLamp(-3.6, 2.1);
-  pendantLamp(3.6, 2.1);
+  for (const [tx, tz] of tables) pendantLamp(tx, tz);
 
   // booth along the left wall
   for (let i = 0; i < 2; i++) {
@@ -1579,6 +1667,23 @@ function buildWorld() {
     boxAt(ROOM.x0 + 1.35, bz + 0.9, 0.9, 0.06, 0.9, { all: MAT.white }, 0.72);
     buildBox(ROOM.x0 + 1.15, 0, bz + 0.7, ROOM.x0 + 1.25, 0.72, bz + 0.8, { all: MAT.chrome });
     buildBox(ROOM.x0 + 1.45, 0, bz + 1.0, ROOM.x0 + 1.55, 0.72, bz + 1.1, { all: MAT.chrome });
+    chair(ROOM.x0 + 1.95, bz + 0.9, -1);
+    SEATS.push({ x: ROOM.x0 + 0.5, z: bz + 0.9, booth: 1 });
+    SEATS.push({ x: ROOM.x0 + 1.95, z: bz + 0.9, booth: 0 });
+  }
+
+  // matching booth run down the right wall
+  for (let i = 0; i < 2; i++) {
+    const bz = -0.6 + i * 2.6;
+    buildBox(ROOM.x1 - 0.85, 0.45, bz, ROOM.x1 - 0.1, 0.55, bz + 1.8, { all: MAT.vinyl, top: MAT.vinyl });
+    buildBox(ROOM.x1 - 0.35, 0.55, bz, ROOM.x1 - 0.1, 1.35, bz + 1.8, { all: MAT.vinyl });
+    buildBox(ROOM.x1 - 0.8, 0, bz + 0.05, ROOM.x1 - 0.1, 0.45, bz + 1.75, { all: MAT.woodDark });
+    boxAt(ROOM.x1 - 1.35, bz + 0.9, 0.9, 0.06, 0.9, { all: MAT.white, top: matFlat(0xf7efdc) }, 0.72);
+    buildBox(ROOM.x1 - 1.25, 0, bz + 0.7, ROOM.x1 - 1.15, 0.72, bz + 0.8, { all: MAT.chrome });
+    buildBox(ROOM.x1 - 1.55, 0, bz + 1.0, ROOM.x1 - 1.45, 0.72, bz + 1.1, { all: MAT.chrome });
+    chair(ROOM.x1 - 1.95, bz + 0.9, 1);
+    SEATS.push({ x: ROOM.x1 - 0.5, z: bz + 0.9, booth: 1 });
+    SEATS.push({ x: ROOM.x1 - 1.95, z: bz + 0.9, booth: 0 });
   }
 
   // jukebox in the far right corner
@@ -1595,6 +1700,19 @@ function buildWorld() {
   // rug by the door
   buildQuad([[2.4, 0.02, 4.4], [5.9, 0.02, 4.4], [5.9, 0.02, 6.1], [2.4, 0.02, 6.1]],
     matFlat(0x7a3a3a), { n: [0, 1, 0], uv: [0, 0, 3, 0, 3, 2, 0, 2] });
+
+  // coat rack, wall clock and a standing menu board near the door
+  buildBox(3.2, 0, 5.0, 3.28, 1.75, 5.08, { all: MAT.wood2 });
+  for (let i = 0; i < 3; i++) {
+    const a = -0.6 + i * 0.6;
+    buildBox(3.24 + Math.cos(a) * 0.16 - 0.02, 1.5, 5.04 + Math.sin(a) * 0.16 - 0.02,
+      3.24 + Math.cos(a) * 0.16 + 0.02, 1.56, 5.04 + Math.sin(a) * 0.16 + 0.02, { all: MAT.gold });
+  }
+  buildBox(-0.55, 0, 4.95, 0.55, 0.06, 5.05, { all: MAT.wood2 });
+  buildQuad([[-0.45, 0.5, 4.98], [0.45, 0.5, 4.98], [0.45, 1.35, 4.98], [-0.45, 1.35, 4.98]],
+    matFlat(0x2a2018), { n: [0, 0, -1], uv: [0, 1, 1, 1, 1, 0, 0, 0] });
+  buildQuad([[-0.38, 0.58, 4.975], [0.38, 0.58, 4.975], [0.38, 1.28, 4.975], [-0.38, 1.28, 4.975]],
+    matTex(TEX.menu, 1, { e: true }), { n: [0, 0, -1], uv: [0, 1, 1, 1, 1, 0, 0, 0] });
 
   // warm lamps over the counter: they light the working stage
   for (const lx of [-2.6, 0, 2.6]) {
@@ -1694,19 +1812,100 @@ function buildWorld() {
   buildBox(-0.012, 2.93, ROOM.z0 + 0.06, 0.012, 3.04, ROOM.z0 + 0.07, { all: MAT.ink });
   buildBox(-0.012, 3.0, ROOM.z0 + 0.06, 0.09, 3.02, ROOM.z0 + 0.07, { all: MAT.ink });
 
+  buildKitchenDressing();
+  buildCounterDressing();
   collectSky();
+}
+
+// ------------------------------------------------------- kitchen dressing --
+function buildKitchenDressing() {
+  const z0 = ROOM.z0;
+  // reach-in fridge, left of the grill
+  buildBox(-5.95, 0, z0 + 0.02, -4.95, 2.05, z0 + 0.72, { all: MAT.steel, front: MAT.chrome, top: MAT.steel2 });
+  buildBox(-5.9, 0.06, z0 + 0.72, -5.72, 2.0, z0 + 0.76, { all: MAT.chrome });
+  buildBox(-5.7, 0.5, z0 + 0.73, -5.05, 1.5, z0 + 0.75, { all: MAT.steel3 });
+  buildBox(-5.55, 0.9, z0 + 0.74, -5.5, 1.55, z0 + 0.78, { all: MAT.chrome });
+  buildBox(-5.55, 2.0, z0 + 0.02, -4.95, 2.12, z0 + 0.72, { all: MAT.darkMetal });
+
+  // prep counter right of the fountain, with board, bowl and pans
+  buildBox(4.25, 0, z0 + 0.02, 5.95, 0.06, z0 + 0.8, { all: MAT.steel3 });
+  buildBox(4.3, 0.06, z0 + 0.04, 5.9, 0.9, z0 + 0.74, { all: MAT.steel, top: MAT.steel, front: MAT.chrome });
+  boxAt(5.1, z0 + 0.42, 0.52, 0.03, 0.34, { all: matFlat(0xd8bd8a) }, 0.9);
+  boxAt(4.58, z0 + 0.4, 0.26, 0.12, 0.26, { all: MAT.white, top: matFlat(0xf2e6c8) }, 0.9);
+  for (let i = 0; i < 3; i++) boxAt(5.6, z0 + 0.34, 0.3, 0.05, 0.3, { all: MAT.steel2 }, 0.9 + i * 0.05);
+  // pans hanging under the shelf
+  for (let i = 0; i < 3; i++) {
+    const px = 4.7 + i * 0.42;
+    buildBox(px - 0.02, 1.5, z0 + 0.06, px + 0.02, 1.72, z0 + 0.1, { all: MAT.chrome });
+    boxAt(px, z0 + 0.12, 0.24, 0.03, 0.24, { all: MAT.steel2, top: MAT.darkMetal }, 1.46);
+  }
+
+  // tool rail between the fridge and the grill
+  buildBox(-4.85, 1.62, z0 + 0.06, -4.2, 1.68, z0 + 0.1, { all: MAT.chrome });
+  for (let i = 0; i < 4; i++) {
+    const tx = -4.78 + i * 0.16;
+    buildBox(tx - 0.015, 1.24, z0 + 0.08, tx + 0.015, 1.62, z0 + 0.11, { all: MAT.steel2 });
+    boxAt(tx, z0 + 0.095, 0.06, 0.1, 0.02, { all: MAT.chrome }, 1.14);
+  }
+
+  // pass ledge between the stations and the counter, with plates and a ticket rail
+  buildBox(-2.1, 0.94, -4.78, 2.1, 1.0, -4.62, { all: MAT.steel, top: MAT.chrome });
+  for (let i = 0; i < 4; i++) {
+    boxAt(-1.6 + i * 0.9, -4.7, 0.3, 0.06, 0.3, { all: MAT.white, top: matFlat(0xfaf2e0) }, 1.0);
+    boxAt(-1.6 + i * 0.9, -4.7, 0.24, 0.06, 0.24, { all: MAT.white, top: matFlat(0xfaf2e0) }, 1.06);
+  }
+  buildBox(-2.1, 2.02, -4.72, 2.1, 2.06, -4.66, { all: MAT.chromeDark });
+  for (let i = 0; i < 3; i++) {
+    const tx = -0.9 + i * 0.9;
+    buildQuad([[tx - 0.16, 1.72, -4.69], [tx + 0.16, 1.72, -4.69], [tx + 0.16, 2.02, -4.69], [tx - 0.16, 2.02, -4.69]],
+      matFlat(0xf7efdc), { n: [0, 0, 1], uv: [0, 1, 1, 1, 1, 0, 0, 0] });
+  }
+
+  // bin by the fountain
+  boxAt(5.55, -6.35, 0.46, 0.82, 0.46, { all: MAT.darkMetal, top: MAT.steel3 });
+  buildBox(5.33, 0.82, -6.57, 5.77, 0.86, -6.13, { all: MAT.gold });
+
+  // stacked crates + a broom in the back corner
+  for (let i = 0; i < 3; i++) {
+    boxAt(-6.0, -6.6 - i * 0.05, 0.42, 0.26 + i * 0.02, 0.42, { all: i % 2 ? MAT.red3 : MAT.teal3 }, i * 0.27);
+  }
+  buildBox(5.86, 0, -7.05, 5.9, 1.5, -7.0, { all: MAT.wood2 });
+  boxAt(5.88, -7.02, 0.18, 0.2, 0.1, { all: matFlat(0xc9a24a) }, 0.02);
+}
+
+// --------------------------------------------------------- counter top ------
+function buildCounterDressing() {
+  const y = COUNTER.top;
+  // pie case at the right end of the counter
+  buildBox(4.55, y, -4.42, 5.35, y + 0.06, -4.16, { all: MAT.chrome });
+  buildBox(4.58, y + 0.06, -4.4, 5.32, y + 0.5, -4.18, { all: matFlat(0xd6e8e4), e: false });
+  for (let i = 0; i < 3; i++) boxAt(4.72 + i * 0.24, -4.29, 0.2, 0.16, 0.2, { all: MAT.gold, top: matFlat(0xd8a14a) }, y + 0.08);
+  buildBox(4.55, y + 0.5, -4.42, 5.35, y + 0.54, -4.16, { all: MAT.chrome });
+  // napkin dispenser, ketchup and mustard at the left end
+  boxAt(-5.35, -4.3, 0.24, 0.2, 0.24, { all: MAT.chrome }, y);
+  boxAt(-5.05, -4.3, 0.09, 0.22, 0.09, { all: MAT.red2, top: MAT.red }, y);
+  boxAt(-4.9, -4.3, 0.09, 0.2, 0.09, { all: MAT.gold }, y);
+  // service bell + a compact register mid-counter
+  boxAt(1.6, -4.3, 0.16, 0.1, 0.16, { all: MAT.chrome, top: MAT.gold }, y);
+  buildBox(2.78, y, -4.4, 3.02, y + 0.2, -4.2, { all: MAT.darkMetal, top: MAT.steel2 });
+  boxAt(2.9, -4.3, 0.2, 0.04, 0.16, { all: MAT.steel3 }, y + 0.2);
 }
 function buildTable(tx, tz) {
   boxAt(tx, tz, 1.15, 0.07, 1.15, { all: MAT.white, top: matFlat(0xf7efdc) }, 0.74);
   buildBox(tx - 0.31, 0.7, tz - 0.31, tx + 0.31, 0.74, tz + 0.31, { all: MAT.chrome });
   buildBox(tx - 0.09, 0, tz - 0.09, tx + 0.09, 0.7, tz + 0.09, { all: MAT.chromeDark });
   buildBox(tx - 0.42, 0, tz - 0.42, tx + 0.42, 0.05, tz + 0.42, { all: MAT.chrome });
-  // two chairs facing each other
+  // two chairs facing each other, both usable seats
   chair(tx - 0.95, tz, 1);
   chair(tx + 0.95, tz, -1);
-  // table dressing
-  boxAt(tx - 0.2, tz, 0.22, 0.16, 0.22, { all: MAT.chrome });
-  boxAt(tx + 0.2, tz - 0.1, 0.26, 0.05, 0.34, { all: MAT.white }, 0.81);
+  SEATS.push({ x: tx - 0.95, z: tz, booth: 0 });
+  SEATS.push({ x: tx + 0.95, z: tz, booth: 0 });
+  // table dressing: condiment caddy, napkins, ketchup and mustard
+  boxAt(tx - 0.26, tz + 0.06, 0.16, 0.15, 0.16, { all: MAT.chrome });
+  boxAt(tx - 0.26, tz - 0.12, 0.07, 0.19, 0.07, { all: MAT.red2, top: MAT.red }, 0.81);
+  boxAt(tx - 0.11, tz - 0.1, 0.07, 0.17, 0.07, { all: MAT.gold, top: MAT.gold }, 0.81);
+  boxAt(tx + 0.2, tz - 0.06, 0.26, 0.05, 0.34, { all: MAT.white }, 0.81);
+  boxAt(tx + 0.2, tz - 0.06, 0.2, 0.1, 0.2, { all: MAT.cream2 }, 0.86);
 }
 function chair(x, z, facing) {
   boxAt(x, z, 0.52, 0.06, 0.52, { all: MAT.vinyl, top: MAT.vinyl }, 0.46);
@@ -1852,7 +2051,83 @@ function collectSky() {
 
 function makeStaticScene() {
   buildWorld();
+  buildKitchenDressing();
+  buildCounterDressing();
   collectSky();
+}
+
+// ------------------------------------------------------- kitchen dressing --
+function buildKitchenDressing() {
+  const z0 = ROOM.z0;
+  // reach-in fridge, left of the grill
+  buildBox(-5.95, 0, z0 + 0.02, -4.95, 2.05, z0 + 0.72, { all: MAT.steel, front: MAT.chrome, top: MAT.steel2 });
+  buildBox(-5.9, 0.06, z0 + 0.72, -5.72, 2.0, z0 + 0.76, { all: MAT.chrome });
+  buildBox(-5.7, 0.5, z0 + 0.73, -5.05, 1.5, z0 + 0.75, { all: MAT.steel3 });
+  buildBox(-5.55, 0.9, z0 + 0.74, -5.5, 1.55, z0 + 0.78, { all: MAT.chrome });
+  buildBox(-5.55, 2.0, z0 + 0.02, -4.95, 2.12, z0 + 0.72, { all: MAT.darkMetal });
+
+  // prep counter right of the fountain, with board, bowl and pans
+  buildBox(4.25, 0, z0 + 0.02, 5.95, 0.06, z0 + 0.8, { all: MAT.steel3 });
+  buildBox(4.3, 0.06, z0 + 0.04, 5.9, 0.9, z0 + 0.74, { all: MAT.steel, top: MAT.steel, front: MAT.chrome });
+  boxAt(5.1, z0 + 0.42, 0.52, 0.03, 0.34, { all: matFlat(0xd8bd8a) }, 0.9);
+  boxAt(4.58, z0 + 0.4, 0.26, 0.12, 0.26, { all: MAT.white, top: matFlat(0xf2e6c8) }, 0.9);
+  for (let i = 0; i < 3; i++) boxAt(5.6, z0 + 0.34, 0.3, 0.05, 0.3, { all: MAT.steel2 }, 0.9 + i * 0.05);
+  // pans hanging under the shelf
+  for (let i = 0; i < 3; i++) {
+    const px = 4.7 + i * 0.42;
+    buildBox(px - 0.02, 1.5, z0 + 0.06, px + 0.02, 1.72, z0 + 0.1, { all: MAT.chrome });
+    boxAt(px, z0 + 0.12, 0.24, 0.03, 0.24, { all: MAT.steel2, top: MAT.darkMetal }, 1.46);
+  }
+
+  // tool rail between the fridge and the grill
+  buildBox(-4.85, 1.62, z0 + 0.06, -4.2, 1.68, z0 + 0.1, { all: MAT.chrome });
+  for (let i = 0; i < 4; i++) {
+    const tx = -4.78 + i * 0.16;
+    buildBox(tx - 0.015, 1.24, z0 + 0.08, tx + 0.015, 1.62, z0 + 0.11, { all: MAT.steel2 });
+    boxAt(tx, z0 + 0.095, 0.06, 0.1, 0.02, { all: MAT.chrome }, 1.14);
+  }
+
+  // pass ledge between the stations and the counter, with plates and a ticket rail
+  buildBox(-2.1, 0.94, -4.78, 2.1, 1.0, -4.62, { all: MAT.steel, top: MAT.chrome });
+  for (let i = 0; i < 4; i++) {
+    boxAt(-1.6 + i * 0.9, -4.7, 0.3, 0.06, 0.3, { all: MAT.white, top: matFlat(0xfaf2e0) }, 1.0);
+    boxAt(-1.6 + i * 0.9, -4.7, 0.24, 0.06, 0.24, { all: MAT.white, top: matFlat(0xfaf2e0) }, 1.06);
+  }
+  buildBox(-2.1, 2.02, -4.72, 2.1, 2.06, -4.66, { all: MAT.chromeDark });
+  for (let i = 0; i < 3; i++) {
+    const tx = -0.9 + i * 0.9;
+    buildQuad([[tx - 0.16, 1.72, -4.69], [tx + 0.16, 1.72, -4.69], [tx + 0.16, 2.02, -4.69], [tx - 0.16, 2.02, -4.69]],
+      matFlat(0xf7efdc), { n: [0, 0, 1], uv: [0, 1, 1, 1, 1, 0, 0, 0] });
+  }
+
+  // bin by the fountain
+  boxAt(5.55, -6.35, 0.46, 0.82, 0.46, { all: MAT.darkMetal, top: MAT.steel3 });
+  buildBox(5.33, 0.82, -6.57, 5.77, 0.86, -6.13, { all: MAT.gold });
+
+  // stacked crates + a broom in the back corner
+  for (let i = 0; i < 3; i++) {
+    boxAt(-6.0, -6.6 - i * 0.05, 0.42, 0.26 + i * 0.02, 0.42, { all: i % 2 ? MAT.red3 : MAT.teal3 }, i * 0.27);
+  }
+  buildBox(5.86, 0, -7.05, 5.9, 1.5, -7.0, { all: MAT.wood2 });
+  boxAt(5.88, -7.02, 0.18, 0.2, 0.1, { all: matFlat(0xc9a24a) }, 0.02);
+}
+
+// --------------------------------------------------------- counter top ------
+function buildCounterDressing() {
+  const y = COUNTER.top;
+  // pie case at the right end of the counter
+  buildBox(4.55, y, -4.42, 5.35, y + 0.06, -4.16, { all: MAT.chrome });
+  buildBox(4.58, y + 0.06, -4.4, 5.32, y + 0.5, -4.18, { all: matFlat(0xd6e8e4), e: false });
+  for (let i = 0; i < 3; i++) boxAt(4.72 + i * 0.24, -4.29, 0.2, 0.16, 0.2, { all: MAT.gold, top: matFlat(0xd8a14a) }, y + 0.08);
+  buildBox(4.55, y + 0.5, -4.42, 5.35, y + 0.54, -4.16, { all: MAT.chrome });
+  // napkin dispenser, ketchup and mustard at the left end
+  boxAt(-5.35, -4.3, 0.24, 0.2, 0.24, { all: MAT.chrome }, y);
+  boxAt(-5.05, -4.3, 0.09, 0.22, 0.09, { all: MAT.red2, top: MAT.red }, y);
+  boxAt(-4.9, -4.3, 0.09, 0.2, 0.09, { all: MAT.gold }, y);
+  // service bell + a compact register mid-counter
+  boxAt(1.6, -4.3, 0.16, 0.1, 0.16, { all: MAT.chrome, top: MAT.gold }, y);
+  buildBox(2.78, y, -4.4, 3.02, y + 0.2, -4.2, { all: MAT.darkMetal, top: MAT.steel2 });
+  boxAt(2.9, -4.3, 0.2, 0.04, 0.16, { all: MAT.steel3 }, y + 0.2);
 }
 
 if (typeof globalThis !== 'undefined') globalThis.__MD_SCENE = { buildWorld, STATIONS, SLOTS, ROOM, COUNTER };
@@ -1873,7 +2148,7 @@ const ITEM_KEYS = ['burger', 'fries', 'drink'];
 // dev tuning knobs (also settable from the URL)
 const KNOBS = {
   shiftLen: 600,                // seconds in a shift (?shift= for quick tests)
-  speed: 2.35,        // walk speed m/s
+  speed: 3.15,        // walk speed m/s (brisk: the room is 12 m across)
   patience: 1.0,      // global patience multiplier
   spawn: 1.0,         // spawn interval multiplier
   zone: 1.0,          // timing-window width multiplier
@@ -2035,6 +2310,40 @@ function spawnCustomer() {
   return true;
 }
 
+// ------------------------------------------------------------- seating ----
+function seatTaken(x, z) {
+  for (const c of G.customers) {
+    if ((c.state === 'toseat' || c.state === 'eat') && c.seatX !== undefined
+      && Math.abs(c.seatX - x) < 0.2 && Math.abs(c.seatZ - z) < 0.2) return true;
+  }
+  return false;
+}
+function freeSeat() {
+  const pool = SEATS.filter((s2) => !seatTaken(s2.x, s2.z));
+  if (!pool.length) return null;
+  return pool[rndInt(0, pool.length - 1)];
+}
+// walk out to a table: down the middle of the room, then in from the aisle side
+function pathToSeat(fromX, fromZ, seat) {
+  const midZ = seat.z < fromZ ? seat.z + 0.9 : seat.z - 0.9;
+  return [
+    [fromX, fromZ],
+    [fromX * 0.35, -2.9],
+    [seat.x * 0.45, midZ],
+    [seat.x < 0 ? seat.x + 0.85 : seat.x - 0.85, seat.z],
+    [seat.x, seat.z],
+  ];
+}
+function pathToDoor(fromX, fromZ) {
+  return [
+    [fromX, fromZ],
+    [fromX * 0.45, fromZ < 2 ? 1.4 : fromZ + 0.8],
+    [1.6, 4.2],
+    [4.2, 5.3],
+    [4.8, 6.9],
+  ];
+}
+
 // ------------------------------------------------------------- customers --
 function updateCustomers(dt) {
   for (let i = G.customers.length - 1; i >= 0; i--) {
@@ -2047,7 +2356,7 @@ function updateCustomers(dt) {
       const target = c.path[c.wp];
       const dx = target[0] - c.x, dz = target[1] - c.z;
       const d = Math.hypot(dx, dz);
-      const sp = 2.2;
+      const sp = 2.7;
       if (d < 0.08) {
         c.wp++;
         if (c.wp >= c.path.length) { c.state = 'wait'; c.st = 0; }
@@ -2056,7 +2365,7 @@ function updateCustomers(dt) {
         c.z += (dz / d) * sp * dt;
       }
     } else if (c.state === 'wait') {
-      c.patience -= dt;
+      c.patience -= dt * 0.5;        // anger runs at half speed
       if (c.patience <= 0) {
         c.patience = 0;
         loseCustomer(c, 'angry');
@@ -2065,18 +2374,39 @@ function updateCustomers(dt) {
       if (c.st > 0.75) {
         c.state = 'leave';
         c.st = 0;
-        c.wp = c.path.length - 2;
+        c.path = pathToDoor(c.x, c.z);
+        c.wp = 1;
       }
-    } else if (c.state === 'leave') {
-      if (c.wp < 0) { G.customers.splice(i, 1); continue; }
+    } else if (c.state === 'toseat') {
       const target = c.path[c.wp];
       const dx = target[0] - c.x, dz = target[1] - c.z;
       const d = Math.hypot(dx, dz);
-      if (d < 0.1) c.wp--;
-      else {
-        c.x += (dx / d) * 1.8 * dt;
-        c.z += (dz / d) * 1.8 * dt;
+      if (d < 0.1) {
+        c.wp++;
+        if (c.wp >= c.path.length) { c.state = 'eat'; c.st = 0; c.eatT = 3.2 + rnd(0, 3.4); }
+      } else {
+        c.x += (dx / d) * 2.7 * dt;
+        c.z += (dz / d) * 2.7 * dt;
       }
+    } else if (c.state === 'eat') {
+      if (c.eatT === undefined) c.eatT = 4;
+      if (c.st >= c.eatT) {
+        c.state = 'leave';
+        c.st = 0;
+        c.path = pathToDoor(c.x, c.z);
+        c.wp = 1;
+      }
+    } else if (c.state === 'leave') {
+      const target = c.path[c.wp];
+      if (!target) { G.customers.splice(i, 1); continue; }
+      const dx = target[0] - c.x, dz = target[1] - c.z;
+      const d = Math.hypot(dx, dz);
+      if (d < 0.12) c.wp++;
+      else {
+        c.x += (dx / d) * 2.5 * dt;
+        c.z += (dz / d) * 2.5 * dt;
+      }
+      if (c.wp >= c.path.length) { G.customers.splice(i, 1); continue; }
     }
   }
 }
@@ -2123,10 +2453,20 @@ function serveCustomer(c) {
   G.score += gain;
   G.served++;
   G.stats.served++;
-  c.state = 'happy';
-  c.st = 0;
   c.mood = 1;
   c.flash = 1;
+  c.st = 0;
+  const seat = freeSeat();
+  if (seat) {
+    c.seatX = seat.x; c.seatZ = seat.z;
+    c.path = pathToSeat(c.x, c.z, seat);
+    c.wp = 1;
+    c.state = 'toseat';
+  } else {
+    c.state = 'leave';
+    c.path = pathToDoor(c.x, c.z);
+    c.wp = 1;
+  }
   SFX.serve(perfects);
   floater(c.x, 1.95, c.z, '$' + gain, 0xffd873, 1.1, 1.5);
   if (perfects === c.order.length) floater(c.x, 2.3, c.z, 'PERFECT!', 0x8ff0c0, 0.95, 1.4);
@@ -2352,16 +2692,22 @@ function buildSprites() {
   REN.sprites.length = REN.staticSprites;
   for (const c of G.customers) {
     const F = PERSON_FRAMES[c.variant];
-    const walking = c.state === 'walk' || c.state === 'leave';
-    let tex;
-    if (c.state === 'happy') tex = F.happy;
-    else if (c.state === 'angry') tex = F.angry;
-    else if (walking) tex = F.walk[Math.floor(c.animT * 8) % 2];   // two-step cycle
-    else tex = F.idle[Math.floor(c.animT * 1.6) % 2];
-    const h = 1.74;
-    const w = h * (PERSON_W / PERSON_H);
-    const hop = walking ? Math.abs(Math.sin(c.animT * 8 * Math.PI)) * 0.05 : 0;
-    addSprite(c.x, hop, c.z, w, h, tex);
+    const walking = c.state === 'walk' || c.state === 'leave' || c.state === 'toseat';
+    const seated = c.state === 'eat';
+    if (seated) {
+      const tex2 = F.sit[Math.floor(c.animT * 1.7) % 2];
+      const h2 = 1.16, w2 = h2 * (PERSON_W / PERSON_H);
+      addSprite(c.x, 0.42, c.z, w2, h2, tex2);
+    } else {
+      let tex;
+      if (c.state === 'angry') tex = F.angry;
+      else if (walking) tex = F.walk[Math.floor(c.animT * 8) % 2];   // two-step cycle
+      else tex = F.idle[Math.floor(c.animT * 1.6) % 2];
+      const h = 1.74;
+      const w = h * (PERSON_W / PERSON_H);
+      const hop = walking ? Math.abs(Math.sin(c.animT * 8 * Math.PI)) * 0.05 : 0;
+      addSprite(c.x, hop, c.z, w, h, tex);
+    }
     // order bubble
     const dcam = Math.hypot(c.x - REN.cam.x, c.z - REN.cam.z);
     if (dcam > 2.1 && (c.state === 'wait' || c.state === 'happy' || c.state === 'angry')) {
@@ -3405,7 +3751,7 @@ if (!HEADLESS) {
 // --------------------------------------------------------------- test api --
 const API = {
   REN, APP, G, P, IN, KNOBS, UI, TEX, PAL, ICON, STATIONS, SLOTS, ROOM, COUNTER,
-  PERSON_FRAMES, SKY, LIGHTS,
+  PERSON_FRAMES, SKY, LIGHTS, SEATS,
   layout, renderFrame, startLoop, buildWorld, startGame, resetShift,
   applyDaylight, clockText, collectSky,
   setTouch: (v) => { TOUCH = !!v; },

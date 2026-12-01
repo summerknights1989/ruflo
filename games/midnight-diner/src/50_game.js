@@ -13,7 +13,7 @@ const ITEM_KEYS = ['burger', 'fries', 'drink'];
 // dev tuning knobs (also settable from the URL)
 const KNOBS = {
   shiftLen: 600,                // seconds in a shift (?shift= for quick tests)
-  speed: 2.35,        // walk speed m/s
+  speed: 3.15,        // walk speed m/s (brisk: the room is 12 m across)
   patience: 1.0,      // global patience multiplier
   spawn: 1.0,         // spawn interval multiplier
   zone: 1.0,          // timing-window width multiplier
@@ -175,6 +175,40 @@ function spawnCustomer() {
   return true;
 }
 
+// ------------------------------------------------------------- seating ----
+function seatTaken(x, z) {
+  for (const c of G.customers) {
+    if ((c.state === 'toseat' || c.state === 'eat') && c.seatX !== undefined
+      && Math.abs(c.seatX - x) < 0.2 && Math.abs(c.seatZ - z) < 0.2) return true;
+  }
+  return false;
+}
+function freeSeat() {
+  const pool = SEATS.filter((s2) => !seatTaken(s2.x, s2.z));
+  if (!pool.length) return null;
+  return pool[rndInt(0, pool.length - 1)];
+}
+// walk out to a table: down the middle of the room, then in from the aisle side
+function pathToSeat(fromX, fromZ, seat) {
+  const midZ = seat.z < fromZ ? seat.z + 0.9 : seat.z - 0.9;
+  return [
+    [fromX, fromZ],
+    [fromX * 0.35, -2.9],
+    [seat.x * 0.45, midZ],
+    [seat.x < 0 ? seat.x + 0.85 : seat.x - 0.85, seat.z],
+    [seat.x, seat.z],
+  ];
+}
+function pathToDoor(fromX, fromZ) {
+  return [
+    [fromX, fromZ],
+    [fromX * 0.45, fromZ < 2 ? 1.4 : fromZ + 0.8],
+    [1.6, 4.2],
+    [4.2, 5.3],
+    [4.8, 6.9],
+  ];
+}
+
 // ------------------------------------------------------------- customers --
 function updateCustomers(dt) {
   for (let i = G.customers.length - 1; i >= 0; i--) {
@@ -187,7 +221,7 @@ function updateCustomers(dt) {
       const target = c.path[c.wp];
       const dx = target[0] - c.x, dz = target[1] - c.z;
       const d = Math.hypot(dx, dz);
-      const sp = 2.2;
+      const sp = 2.7;
       if (d < 0.08) {
         c.wp++;
         if (c.wp >= c.path.length) { c.state = 'wait'; c.st = 0; }
@@ -196,7 +230,7 @@ function updateCustomers(dt) {
         c.z += (dz / d) * sp * dt;
       }
     } else if (c.state === 'wait') {
-      c.patience -= dt;
+      c.patience -= dt * 0.5;        // anger runs at half speed
       if (c.patience <= 0) {
         c.patience = 0;
         loseCustomer(c, 'angry');
@@ -205,18 +239,39 @@ function updateCustomers(dt) {
       if (c.st > 0.75) {
         c.state = 'leave';
         c.st = 0;
-        c.wp = c.path.length - 2;
+        c.path = pathToDoor(c.x, c.z);
+        c.wp = 1;
       }
-    } else if (c.state === 'leave') {
-      if (c.wp < 0) { G.customers.splice(i, 1); continue; }
+    } else if (c.state === 'toseat') {
       const target = c.path[c.wp];
       const dx = target[0] - c.x, dz = target[1] - c.z;
       const d = Math.hypot(dx, dz);
-      if (d < 0.1) c.wp--;
-      else {
-        c.x += (dx / d) * 1.8 * dt;
-        c.z += (dz / d) * 1.8 * dt;
+      if (d < 0.1) {
+        c.wp++;
+        if (c.wp >= c.path.length) { c.state = 'eat'; c.st = 0; c.eatT = 3.2 + rnd(0, 3.4); }
+      } else {
+        c.x += (dx / d) * 2.7 * dt;
+        c.z += (dz / d) * 2.7 * dt;
       }
+    } else if (c.state === 'eat') {
+      if (c.eatT === undefined) c.eatT = 4;
+      if (c.st >= c.eatT) {
+        c.state = 'leave';
+        c.st = 0;
+        c.path = pathToDoor(c.x, c.z);
+        c.wp = 1;
+      }
+    } else if (c.state === 'leave') {
+      const target = c.path[c.wp];
+      if (!target) { G.customers.splice(i, 1); continue; }
+      const dx = target[0] - c.x, dz = target[1] - c.z;
+      const d = Math.hypot(dx, dz);
+      if (d < 0.12) c.wp++;
+      else {
+        c.x += (dx / d) * 2.5 * dt;
+        c.z += (dz / d) * 2.5 * dt;
+      }
+      if (c.wp >= c.path.length) { G.customers.splice(i, 1); continue; }
     }
   }
 }
@@ -263,10 +318,20 @@ function serveCustomer(c) {
   G.score += gain;
   G.served++;
   G.stats.served++;
-  c.state = 'happy';
-  c.st = 0;
   c.mood = 1;
   c.flash = 1;
+  c.st = 0;
+  const seat = freeSeat();
+  if (seat) {
+    c.seatX = seat.x; c.seatZ = seat.z;
+    c.path = pathToSeat(c.x, c.z, seat);
+    c.wp = 1;
+    c.state = 'toseat';
+  } else {
+    c.state = 'leave';
+    c.path = pathToDoor(c.x, c.z);
+    c.wp = 1;
+  }
   SFX.serve(perfects);
   floater(c.x, 1.95, c.z, '$' + gain, 0xffd873, 1.1, 1.5);
   if (perfects === c.order.length) floater(c.x, 2.3, c.z, 'PERFECT!', 0x8ff0c0, 0.95, 1.4);
@@ -492,16 +557,22 @@ function buildSprites() {
   REN.sprites.length = REN.staticSprites;
   for (const c of G.customers) {
     const F = PERSON_FRAMES[c.variant];
-    const walking = c.state === 'walk' || c.state === 'leave';
-    let tex;
-    if (c.state === 'happy') tex = F.happy;
-    else if (c.state === 'angry') tex = F.angry;
-    else if (walking) tex = F.walk[Math.floor(c.animT * 8) % 2];   // two-step cycle
-    else tex = F.idle[Math.floor(c.animT * 1.6) % 2];
-    const h = 1.74;
-    const w = h * (PERSON_W / PERSON_H);
-    const hop = walking ? Math.abs(Math.sin(c.animT * 8 * Math.PI)) * 0.05 : 0;
-    addSprite(c.x, hop, c.z, w, h, tex);
+    const walking = c.state === 'walk' || c.state === 'leave' || c.state === 'toseat';
+    const seated = c.state === 'eat';
+    if (seated) {
+      const tex2 = F.sit[Math.floor(c.animT * 1.7) % 2];
+      const h2 = 1.16, w2 = h2 * (PERSON_W / PERSON_H);
+      addSprite(c.x, 0.42, c.z, w2, h2, tex2);
+    } else {
+      let tex;
+      if (c.state === 'angry') tex = F.angry;
+      else if (walking) tex = F.walk[Math.floor(c.animT * 8) % 2];   // two-step cycle
+      else tex = F.idle[Math.floor(c.animT * 1.6) % 2];
+      const h = 1.74;
+      const w = h * (PERSON_W / PERSON_H);
+      const hop = walking ? Math.abs(Math.sin(c.animT * 8 * Math.PI)) * 0.05 : 0;
+      addSprite(c.x, hop, c.z, w, h, tex);
+    }
     // order bubble
     const dcam = Math.hypot(c.x - REN.cam.x, c.z - REN.cam.z);
     if (dcam > 2.1 && (c.state === 'wait' || c.state === 'happy' || c.state === 'angry')) {
