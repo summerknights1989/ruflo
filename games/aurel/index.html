@@ -836,9 +836,9 @@
     @keyframes reelPop { from { transform: translateY(-10px) scale(.6); opacity: 0; } to { transform: none; opacity: 1; } }
     .slot-coins { display: inline-flex; align-items: center; gap: .35em; color: #ffd36c; font-size: clamp(13px, 3.8vh, 20px); letter-spacing: .08em; text-shadow: 2px 2px 0 #0b0814; }
     .slot-coins::before { content: ''; width: .78em; height: .78em; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fff6dc, #ffd36c 38%, #c9962a 70%, #7a5210); box-shadow: 0 0 0 1px #0b0814; }
-    #slotTitle { color: #fff6dc; font-size: clamp(15px, 4.4vh, 22px); letter-spacing: .14em; text-shadow: 2px 2px 0 #0b0814; }
-    #slotPanel.golden #slotTitle { color: #ffd36c; }
-    #slotSub { color: #a9c0ff; font-size: clamp(10px, 2.7vh, 13px); letter-spacing: .12em; text-shadow: 1px 1px 0 #0b0814; }
+    #slotTitle { color: #fff6dc; font-size: clamp(15px, 4.4vh, 22px); font-weight: 800; letter-spacing: .14em; -webkit-text-stroke: .25px rgba(11, 8, 20, .8); text-shadow: 2px 2px 0 #0b0814, 0 0 10px rgba(255, 246, 220, .28); }
+    #slotPanel.golden #slotTitle { color: #fff1b8; text-shadow: 2px 2px 0 #0b0814, 0 0 12px rgba(255, 211, 108, .65); }
+    #slotSub { color: #d7e2ff; font-size: clamp(10px, 2.7vh, 13px); font-weight: 700; letter-spacing: .1em; text-shadow: 1px 1px 0 #0b0814, 0 0 7px rgba(169, 192, 255, .25); }
     .slot-cards { display: grid; grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr)); gap: 8px; }
     .slot-card {
       position: relative;
@@ -867,8 +867,8 @@
     @keyframes cardIn { from { opacity: 0; transform: translateY(14px) scale(.94); } to { opacity: 1; transform: none; } }
     .slot-icon { grid-row: span 2; width: clamp(32px, 9.5vh, 48px); height: clamp(32px, 9.5vh, 48px); background: no-repeat center / contain; image-rendering: pixelated; image-rendering: crisp-edges; filter: drop-shadow(2px 2px 0 #0b0814) drop-shadow(0 0 6px var(--gun)); animation: iconFloat 2.6s ease-in-out infinite; animation-delay: calc(var(--i, 0) * -.7s); }
     @keyframes iconFloat { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
-    .slot-name { align-self: end; color: var(--gun-light); font-size: clamp(12px, 3.5vh, 17px); letter-spacing: .1em; text-shadow: 2px 2px 0 #0b0814; }
-    .slot-line { align-self: start; color: #c8d4ff; font-size: clamp(9px, 2.5vh, 12px); line-height: 1.2; }
+    .slot-name { align-self: end; color: var(--gun-light); font-size: clamp(12px, 3.5vh, 17px); font-weight: 800; letter-spacing: .08em; -webkit-text-stroke: .2px rgba(11, 8, 20, .75); text-shadow: 2px 2px 0 #0b0814, 0 0 7px color-mix(in srgb, var(--gun) 48%, transparent); }
+    .slot-line { align-self: start; color: #e1e8ff; font-size: clamp(9px, 2.5vh, 12px); font-weight: 600; line-height: 1.2; text-shadow: 1px 1px 0 #0b0814; }
     .slot-tag { position: absolute; top: -9px; right: 8px; padding: 2px 6px; border: 1px solid #a9c0ff; background: #0b0814; color: #a9c0ff; font-size: 10px; font-style: normal; letter-spacing: .12em; }
     .slot-tag.jackpot { border-color: #ffd36c; color: #ffd36c; }
     .slot-card:active { transform: translateY(2px); filter: brightness(1.18); }
@@ -883,15 +883,17 @@
       color: #c8d4ff;
       font: inherit;
       font-size: clamp(11px, 3vh, 14px);
-      letter-spacing: .16em;
-      text-shadow: 2px 2px 0 #0b0814;
+      font-weight: 800;
+      letter-spacing: .13em;
+      -webkit-text-stroke: .25px rgba(11, 8, 20, .75);
+      text-shadow: 2px 2px 0 #0b0814, 0 0 7px rgba(200, 212, 255, .25);
       cursor: pointer;
     }
-    .slot-discard small { margin-left: 6px; color: #7584c0; font-size: .8em; letter-spacing: .08em; }
-    .slot-actions { display: flex; justify-content: center; gap: 10px; }
-    .slot-roll { color: #ffd36c; background: linear-gradient(180deg, rgba(40, 30, 10, .92), rgba(20, 14, 6, .95)) padding-box, linear-gradient(135deg, #fff1b8, #ffd36c 40%, #b5832e) border-box; }
-    .slot-roll small { color: #c9962a; }
-    .slot-roll[disabled] { opacity: .45; cursor: default; }
+    .slot-discard small { margin-left: 6px; color: #e2eaff; font-size: .76em; font-weight: 700; letter-spacing: .04em; text-shadow: 1px 1px 0 #0b0814; }
+    .slot-actions { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; }
+    .slot-roll { color: #fff1b8; background: linear-gradient(180deg, rgba(40, 30, 10, .96), rgba(20, 14, 6, .98)) padding-box, linear-gradient(135deg, #fff7d6, #ffd36c 40%, #b5832e) border-box; text-shadow: 2px 2px 0 #6b4610, 2px 3px 0 #0b0814, 0 0 9px rgba(255, 211, 108, .45); filter: drop-shadow(0 0 5px rgba(255, 211, 108, .22)); }
+    .slot-roll small { color: #fff1b8; font-size: .72em; font-weight: 800; letter-spacing: .035em; text-shadow: 1px 1px 0 #6b4610; }
+    .slot-roll[disabled] { opacity: .58; cursor: default; filter: none; }
     .slot-roll[hidden] { display: none; }
     .spin-prompt {
       position: fixed; z-index: 13; left: 50%; bottom: calc(var(--hud-top, 24%) + 10px); transform: translateX(-50%);
@@ -1950,7 +1952,7 @@
           <div><b id="pauseSkillLabel">DASH</b><span id="pauseSnapGuide">Tap to dash ahead, drag to aim; you land on the circle. 3s recharge. K, Shift, 3, LB / RB.</span></div>
           <div><b>HEAT</b><span>Every gun shares one heat bar. Fill it and the gun locks until it cools.</span></div>
           <div><b>GUNS</b><span>Hold to charge the Heat Gun; the Arc and the Plasma find targets for you; the Acid leaves burning pools.</span></div>
-          <div><b>SLOTS</b><span>Silver in room 3 (one spin), gold in room 5 (tap SPIN or ROLL AGAIN: 5 coins; the only jackpots), bronze drops rarely. Your held gun pays +1 PWR.</span></div>
+          <div><b>SLOTS</b><span>Silver in room 3 (one spin), gold in room 5 (SPIN or ROLL AGAIN: 5 coins; press Down to roll), bronze drops rarely. Your held gun pays +1 PWR.</span></div>
           <div><b>COINS</b><span>Every kill throws out coins; walk near to collect. HP and PWR cells drop too.</span></div>
         </div>
       </div>
@@ -2086,7 +2088,7 @@
       const L1 = 154;
       const L2 = 114;
       const FLOOR_NUMBER = 1;
-      const BUILD = 45;
+      const BUILD = 46;
       const POWER_MAX = 20; // 15 live levels + 5 stored; damage, range and looks cap at 15
       const POWER_LIVE = 15;
       const powerTier = power => Math.min(POWER_LIVE, power) >= 15 ? 3 : power >= 10 ? 2 : power >= 5 ? 1 : 0;
@@ -4056,7 +4058,7 @@
           return;
         }
         if (mode === 'slot') {
-          if (['Space', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
+          if (['Space', 'ArrowLeft', 'ArrowRight', 'ArrowDown'].includes(e.code)) e.preventDefault();
           if (!e.repeat && !((e.code === 'Enter' || e.code === 'Space') && ui.slotPanel.contains(document.activeElement))) slotKey(e.code);
           return;
         }
@@ -4066,6 +4068,7 @@
         if (TITLE_MODES.has(mode) && settingsOpen && e.repeat && ['ArrowLeft', 'ArrowRight'].includes(e.code)) { titleKey(e.code); return; }
         if (!e.repeat) {
           if (devKeypadKey(e.code)) return;
+          if (mode === 'playing' && (e.code === 'ArrowDown' || e.code === 'KeyS') && !ui.spinPrompt.hidden) { trySpin(); return; }
           if (mode === 'playing' && (e.code === 'Enter' || e.code === 'KeyE') && !ui.spinPrompt.hidden) { trySpin(); return; }
           if (TITLE_MODES.has(mode)) {
             titleKey(e.code);
@@ -4131,6 +4134,7 @@
         const r = dpad.getBoundingClientRect();
         const dx = e.clientX - (r.left + r.width / 2);
         const dy = e.clientY - (r.top + r.height / 2);
+        const wasDown = dpadHeld.down;
         const horizontal = Math.abs(dx) > r.width * .11 && Math.abs(dx) > Math.abs(dy) * .4;
         const vertical = Math.abs(dy) > r.height * .17 && Math.abs(dy) > Math.abs(dx) * .5;
         dpadHeld.left = horizontal && dx < 0;
@@ -4138,6 +4142,7 @@
         dpadHeld.jump = vertical && dy < 0;
         dpadHeld.down = vertical && dy > 0;
         syncDpad();
+        if (dpadHeld.down && !wasDown && !ui.spinPrompt.hidden) trySpin();
       };
       dpad.addEventListener('pointerdown', e => {
         if (dpadPointer !== null || mode !== 'playing') return;
@@ -4227,6 +4232,7 @@
             if (mode === 'slot') {
               if (input.jump && !padPrevious.jump) (ui.slotPanel.contains(document.activeElement) ? document.activeElement : ui.slotCards.firstElementChild)?.click();
               if (pad.buttons[1]?.pressed && !padPrevious.back) discardSlot();
+              if (input.down && !padPrevious.down) rerollSlot();
               if (input.left && !padPrevious.left) slotKey('ArrowLeft');
               if (input.right && !padPrevious.right) slotKey('ArrowRight');
             }
@@ -4235,6 +4241,7 @@
           }
           if (input.pause && !padPrevious.pause) togglePause();
           input.up = pad.axes[1] < -.55 || !!pad.buttons[12]?.pressed;
+          if (mode === 'playing' && input.down && !padPrevious.down && !ui.spinPrompt.hidden) trySpin();
           if (TITLE_MODES.has(mode)) {
             if (input.jump && !padPrevious.jump) titleKey('Enter');
             if (input.up && !padPrevious.up) titleKey('ArrowUp');
@@ -4700,7 +4707,7 @@
         ui.slotPanel.classList.toggle('silver', s.tier === 'silver');
         const bonusText = s.bonus === 'both' ? '+1 HP and +1 PWR' : s.bonus === 'hp' ? '+1 HP' : '+1 PWR';
         const jackpotText = key => key === p.weapon ? `${WEAPONS[key].name} held: +2 PWR, ${bonusText}` : `${WEAPONS[key].name} with ${bonusText}`;
-        ui.slotSub.textContent = s.jackpot ? jackpotText(guns[0]) : s.tier !== 'gold' ? 'One spin. Take one, or discard.' : 'Take one, roll again, or discard.';
+        ui.slotSub.textContent = s.jackpot ? jackpotText(guns[0]) : s.tier !== 'gold' ? 'One spin. Take one, or discard.' : 'Take one or discard. Press DOWN to roll again.';
         ui.slotCards.style.setProperty('--n', String(guns.length));
         ui.slotCards.innerHTML = '';
         ui.slotPanel.classList.toggle('jackpot', !!s.jackpot);
@@ -4710,7 +4717,9 @@
         ui.slotDiscard.innerHTML = 'DISCARD <small>keep current gun</small>';
         ui.slotRoll.hidden = s.tier !== 'gold';
         ui.slotRoll.disabled = run.credits < SPIN_COST;
-        ui.slotRoll.innerHTML = `ROLL AGAIN <small>${SPIN_COST} coins${run.credits < SPIN_COST ? ' (short)' : ''}</small>`;
+        const shortOnCoins = run.credits < SPIN_COST;
+        ui.slotRoll.innerHTML = `ROLL AGAIN <small>${SPIN_COST} COINS · DOWN${shortOnCoins ? ' · SHORT' : ''}</small>`;
+        ui.slotRoll.setAttribute('aria-label', `Roll again for ${SPIN_COST} coins${shortOnCoins ? ', not enough coins' : ', press Down'}`);
         guns.forEach((gun, i) => {
           const w = slotItem(gun);
           const card = document.createElement('button');
@@ -4762,7 +4771,7 @@
         closeSlot('idle');
         trySpin();
       }
-      // The SPIN button appears when Aurel stands by an idle gold machine (tap, click, or Enter / E).
+      // The SPIN button appears near an idle gold machine; tap it or press Down / Enter / E.
       function syncSpinPrompt() {
         const s = game?.floor?.slot;
         const p = game?.player;
@@ -4770,7 +4779,7 @@
         ui.spinPrompt.hidden = !near;
         if (near) {
           ui.spinPrompt.disabled = run.credits < SPIN_COST;
-          ui.spinPrompt.innerHTML = run.credits >= SPIN_COST ? `SPIN <small>${SPIN_COST} coins</small>` : `SPIN <small>need ${SPIN_COST} coins</small>`;
+          ui.spinPrompt.innerHTML = run.credits >= SPIN_COST ? `SPIN <small>${SPIN_COST} COINS · DOWN</small>` : `SPIN <small>NEED ${SPIN_COST} COINS</small>`;
         }
       }
       function slotKey(code) {
@@ -4778,6 +4787,7 @@
         const at = cards.indexOf(document.activeElement);
         if (/^Digit[1-3]$/.test(code) && cards[Number(code.slice(5)) - 1]) cards[Number(code.slice(5)) - 1].click();
         else if (code === 'Escape' || code === 'Backspace' || code === 'KeyD') discardSlot();
+        else if (code === 'ArrowDown' || code === 'KeyS') rerollSlot();
         else if (code === 'ArrowLeft' || code === 'ArrowRight' || code === 'KeyA') {
           document.body.classList.add('kbd');
           const next = at < 0 ? 0 : (at + (code === 'ArrowRight' ? 1 : -1) + cards.length) % cards.length;
@@ -4799,6 +4809,7 @@
           g.translate(-x, -FLOOR);
         }
         const shown = s.state === 'beam' ? clamp(s.t / .7, 0, 1) : s.state === 'leave' ? 1 - clamp(s.t / .6, 0, 1) : 1;
+        let machinePrompt = null;
         const bronze = s.tier === 'bronze';
         const trim = s.golden ? '#f4c24f' : bronze ? '#b5703a' : T('#b8c6d2');
         const trimLight = s.golden ? '#fff1b8' : bronze ? '#e0a070' : '#ffffff';
@@ -4911,7 +4922,9 @@
         if (s.state === 'idle') {
           const near = Math.abs(game.player.x + game.player.w / 2 - s.x) < 70;
           const gold = s.golden ? '#ffd36c' : '#7ff0e0';
-          if (near) label(run.credits >= SPIN_COST ? 'TAP SPIN TO ROLL' : `NEED ${SPIN_COST} COINS`, x, top - 14, run.credits >= SPIN_COST ? gold : '#8a93b0', 5, 'center');
+          if (near) machinePrompt = run.credits >= SPIN_COST
+            ? { text: 'PRESS DOWN TO SPIN', color: '#fff1b8', edge: gold }
+            : { text: `NEED ${SPIN_COST} COINS`, color: '#e1e8ff', edge: '#7584c0' };
           g.save();
           g.globalAlpha = .5 + .3 * Math.sin(t * 4);
           rect(x - 2, top - 7, 4, 2, gold);
@@ -4932,6 +4945,16 @@
           g.restore();
         }
         if (machineScale !== 1) g.restore();
+        if (machinePrompt) {
+          const promptY = FLOOR - Math.round(62 * machineScale) - 14;
+          g.save();
+          g.globalAlpha = .96;
+          rect(x - 58, promptY - 11, 116, 14, '#080c19');
+          rect(x - 57, promptY - 10, 114, 1, machinePrompt.edge);
+          rect(x - 57, promptY + 2, 114, 1, '#33465d');
+          g.restore();
+          label(machinePrompt.text, x, promptY, machinePrompt.color, 7, 'center');
+        }
       }
       // Weapon orbs: hexagonal crystals in the gun's colour with its symbol inside, unlike the PWR/HP cells.
       function drawWeaponOrbs(cam) {
@@ -5286,7 +5309,7 @@
         const ox = p.x + p.w / 2 + p.face * 4 + dir.x * 14;
         const oy = p.y + 8 + dir.y * 13;
         const cone = Math.cos(40 * Math.PI / 180);
-        const awake = game.enemies.filter(e => e.alive && darknessAt(e.x) === 0 && e.room === game.floor.active);
+        const awake = game.enemies.filter(e => e.alive && enemyDarkness(e) === 0 && e.room === game.floor.active);
         let first = null;
         let best = gunRange(p.power);
         for (const e of awake) {
@@ -5331,7 +5354,7 @@
       // One damage path for every gun: hit sparks, the kill, and the drops.
       function damageEnemy(e, amount, hx, hy, opts = {}) {
         if (!e.alive) return false;
-        if (game.floor && darknessAt(e.x) > 0) lightRoom(e.room);
+        if (game.floor && enemyDarkness(e) > 0) lightRoom(e.room);
         // Warden: shots that land on its front plate mostly bounce off. Hits from behind, and the
         // Arc / Plasma / Void (which strike the body itself), do full damage.
         if (e.species === 'warden' && Math.sign(hx - e.x) === e.dir && Math.abs(hx - e.x) > 6 && !opts.pierceArmor) {
@@ -5679,7 +5702,7 @@
         burst(ox, oy, WEAPONS[gun].color, 4, 30);
       }
       function awakeEnemies() {
-        return game.enemies.filter(e => e.alive && e.room === game.floor.active && darknessAt(e.x) === 0);
+        return game.enemies.filter(e => e.alive && e.room === game.floor.active && enemyDarkness(e) === 0);
       }
       function steerPlasma(b, dt) {
         const cx = b.x + b.w / 2;
@@ -6190,7 +6213,7 @@
         }
       }
 
-      // ---------- Dark rooms: a room wakes from the open airlock in a smooth, spatial light sweep.
+      // ---------- Dark rooms: overhead fixtures wake one room from the ceiling down.
       function smooth01(value) {
         const k = clamp(value, 0, 1);
         return k * k * (3 - 2 * k);
@@ -6209,33 +6232,39 @@
           room.lit = Math.min(1, room.litT);
         }
       }
-      // A calm ease replaces the old three hard brightness dips. The moving front keeps a room from
-      // reading as one flat black rectangle while fixtures and enemies wake in the same order.
+      // A softened ease sends one vertical light front down the wall as the overhead fixtures wake.
       function litCurve(k) {
         return smooth01(k);
       }
-      function roomLightAt(index, wx) {
+      const ROOM_WALL_TOP = 35;
+      const ROOM_WALL_BOTTOM = FLOOR;
+      const ROOM_LIGHT_EDGE = 15;
+      function roomLightFront(progress) {
+        return -ROOM_LIGHT_EDGE + progress * (ROOM_WALL_BOTTOM + ROOM_LIGHT_EDGE * 2);
+      }
+      // Light falls from the ceiling: the illuminated area grows downward, never across the room.
+      function roomLightAt(index, y = (ROOM_WALL_TOP + ROOM_WALL_BOTTOM) / 2) {
         const room = game.floor?.rooms[index];
         if (!room || room.lit >= 1) return 1;
         if (room.litT < 0) return 0;
-        const progress = litCurve(room.lit);
-        const local = clamp((wx - index * ROOM_W) / ROOM_W, 0, 1);
-        const front = -.2 + progress * 1.48;
-        const softness = .14;
-        const edge = smooth01((local - (front - softness)) / (softness * 2));
-        return 1 - edge;
+        const frontY = roomLightFront(litCurve(room.lit));
+        return smooth01((frontY - y + ROOM_LIGHT_EDGE) / (ROOM_LIGHT_EDGE * 2));
       }
-      function darknessAt(wx) {
+      function darknessAt(wx, y = (ROOM_WALL_TOP + ROOM_WALL_BOTTOM) / 2) {
         const f = game.floor;
         if (!f) return 0;
         const r = clamp(Math.floor(wx / ROOM_W), 0, FLOOR_ROOMS - 1);
-        return clamp(1 - roomLightAt(r, wx), 0, 1);
+        return clamp(1 - roomLightAt(r, y), 0, 1);
       }
-      // Fixtures rise with the sweep and settle with a restrained, slow shimmer rather than strobing.
+      function enemyDarkness(e) {
+        const bounds = enemyBox(e);
+        return darknessAt(e.x, bounds.y + bounds.h / 2);
+      }
+      // Ceiling fixtures rise with the falling light front and settle with restrained shimmer.
       function fixtureLight(wx) {
         const r = clamp(Math.floor(wx / ROOM_W), 0, FLOOR_ROOMS - 1);
         const room = game.floor?.rooms[r];
-        const amount = roomLightAt(r, wx);
+        const amount = roomLightAt(r, ROOM_WALL_TOP + 2);
         if (amount <= 0) return 0;
         const shimmer = room && room.litT >= 0 && room.lit < 1
           ? .96 + .04 * Math.sin(visualTime * 2.4 + r * 1.7)
@@ -6246,61 +6275,46 @@
         const f = game.floor;
         if (!f) return;
         const W = scene.width;
-        const stops = [0, .12, .34, .58, .82, 1];
+        const verticalStops = [0, .08, .18, .3, .42, .54, .66, .78, .88, .96, 1];
         for (let r = 0; r < FLOOR_ROOMS; r++) {
           const room = f.rooms[r];
           if (room.lit >= 1) continue;
           const x0 = r * ROOM_W;
           const x1 = x0 + ROOM_W;
           if (x1 - cam < 0 || x0 - cam > W) continue;
-          const veil = g.createLinearGradient(x0 - cam, 0, x1 - cam, 0);
-          for (const stop of stops) {
-            const darkness = darknessAt(x0 + ROOM_W * stop);
+          const veil = g.createLinearGradient(0, ROOM_WALL_TOP, 0, ROOM_WALL_BOTTOM);
+          for (const stop of verticalStops) {
+            const y = ROOM_WALL_TOP + (ROOM_WALL_BOTTOM - ROOM_WALL_TOP) * stop;
+            const darkness = darknessAt(x0 + ROOM_W / 2, y);
             veil.addColorStop(stop, `rgba(3, 6, 16, ${.84 * darkness})`);
           }
-          const averageDark = darknessAt(x0 + ROOM_W * .5);
           g.save();
           g.fillStyle = veil;
-          g.fillRect(x0 - cam, 19, ROOM_W, BASE_H - 19);
-          // A little ceiling and floor falloff gives the darkness depth without crushing the set.
-          const falloff = g.createLinearGradient(0, 19, 0, BASE_H);
-          falloff.addColorStop(0, `rgba(1, 4, 12, ${.16 * averageDark})`);
-          falloff.addColorStop(.55, `rgba(2, 5, 13, ${.025 * averageDark})`);
-          falloff.addColorStop(1, `rgba(2, 5, 12, ${.13 * averageDark})`);
-          g.fillStyle = falloff;
-          g.fillRect(x0 - cam, 19, ROOM_W, BASE_H - 19);
+          // Keep the blackout strictly on the room wall: preserve the ceiling fixture and floor edge.
+          g.fillRect(x0 - cam, ROOM_WALL_TOP, ROOM_W, ROOM_WALL_BOTTOM - ROOM_WALL_TOP);
           g.restore();
 
-          // The open hatch leaves a tapered pool of light on the threshold, even before the room wakes.
-          const prev = f.rooms[r - 1];
-          if (prev && prev.gate.open) {
-            const spill = .12 * darknessAt(x0 + 72);
-            if (spill > .005) {
-              g.save();
-              g.globalCompositeOperation = 'lighter';
-              g.globalAlpha = spill;
-              fillPoly([[x0 - cam, 35], [x0 + 18 - cam, 35], [x0 + 154 - cam, FLOOR], [x0 - cam, FLOOR]], T('#bfe3ee'));
-              g.imageSmoothingEnabled = true;
-              g.globalAlpha = spill * .8;
-              g.drawImage(lightSprite(T('#bfe3ee')), x0 - cam - 24, FLOOR - 122, 176, 118);
-              g.restore();
-              g.imageSmoothingEnabled = false;
-            }
-          }
-
-          // A soft cyan front travels from the hatch toward the far wall as the ceiling strips wake.
+          // Ceiling strips cast tapered pools that lengthen down the wall as the room wakes.
           if (room.litT >= 0 && room.lit < 1) {
             const progress = litCurve(room.lit);
-            const frontX = x0 + clamp(-.2 + progress * 1.48, 0, 1) * ROOM_W - cam;
+            const frontY = roomLightFront(progress);
+            const beamBottom = clamp(frontY, ROOM_WALL_TOP, ROOM_WALL_BOTTOM);
             const bloom = Math.sin(progress * Math.PI);
-            if (bloom > .01) {
+            if (beamBottom > ROOM_WALL_TOP && bloom > .01) {
+              const depth = beamBottom - ROOM_WALL_TOP;
+              const spread = 12 + depth * .34;
               g.save();
               g.globalCompositeOperation = 'lighter';
               g.imageSmoothingEnabled = true;
-              g.globalAlpha = .18 * bloom;
-              g.drawImage(lightSprite(T(DC.glow)), frontX - 70, 28, 140, FLOOR - 10);
-              g.globalAlpha = .12 * bloom;
-              rect(frontX - 1, 29, 2, FLOOR - 29, T(DC.glow));
+              for (let lampX = x0 + WALL_BAY / 2; lampX < x1; lampX += WALL_BAY) {
+                const sx = lampX - cam;
+                if (sx < -spread - 24 || sx > W + spread + 24) continue;
+                g.globalAlpha = .16 * bloom;
+                fillPoly([[sx - 5, ROOM_WALL_TOP], [sx + 5, ROOM_WALL_TOP],
+                  [sx + spread, beamBottom], [sx - spread, beamBottom]], T(DC.glow));
+                g.globalAlpha = .26 * bloom;
+                g.drawImage(lightSprite(T(DC.glow)), sx - spread, ROOM_WALL_TOP - 1, spread * 2, depth + 2);
+              }
               g.restore();
               g.imageSmoothingEnabled = false;
             }
@@ -6312,7 +6326,7 @@
         if (!game.floor) return;
         for (const e of game.enemies) {
           if (!e.alive || !e.species) continue;
-          const d = darknessAt(e.x);
+          const d = enemyDarkness(e);
           if (d < .5) continue;
           const x = Math.round(e.x - cam);
           if (x < -20 || x > scene.width + 20) continue;
@@ -6590,13 +6604,14 @@
         const accent = { blue: '#7fb2ff', orange: '#ffb35a', purple: '#c49bff' }[deck.key];
         const summary = lift?.summary || { hp: game.player.hp, maxHp: game.player.maxHp, power: game.player.power, weapon: game.player.weapon, credits: run.credits, kills: run.kills, seconds: Math.floor(run.time), rooms: FLOOR_ROOMS };
         const enter = smooth01((t - .25) / .75);
-        const depart = smooth01((t - LIFT_DEPART_T) / (LIFT_T - LIFT_DEPART_T));
-        const alpha = enter * (1 - depart);
+        // The manifest stays pinned while the car departs; only its entrance animates.
+        const alpha = enter;
+        const uiT = Math.min(t, LIFT_DEPART_T);
         const panelW = Math.max(38, Math.round(w - 20));
         const left = Math.round(x0 + (w - panelW) / 2 + (1 - enter) * 12);
         const right = left + panelW;
-        const top = Math.round(18 + (1 - enter) * 8 + depart * 42);
-        const bottom = H - 18 + depart * 42;
+        const top = Math.round(18 + (1 - enter) * 8);
+        const bottom = H - 18;
         const cx = Math.round((left + right) / 2);
         const inner = panelW - 20;
         if (alpha > .001) {
@@ -6617,7 +6632,7 @@
             rect(cx0, cy0, 5, 2, PAL.warm);
             rect(cx0 + 1, cy0 + 2, 3, 1, '#1a1420');
           }
-          const sweepX = left + 4 + ((t * 22) % Math.max(1, panelW - 8));
+          const sweepX = left + 4 + ((uiT * 22) % Math.max(1, panelW - 8));
           g.globalAlpha = alpha * .08;
           rect(sweepX, top + 4, 1, bottom - top - 8, '#ffffff');
           g.restore();
@@ -6625,7 +6640,7 @@
         const reveal = (at, duration = .38) => smooth01((t - at) / duration);
         const text = (value, x, y, color, size, align, at, duration = .38) => {
           const show = reveal(at, duration);
-          label(value, x, Math.round(y + (1 - show) * 3 + depart * 42), color, size, align, alpha * show);
+          label(value, x, Math.round(y + (1 - show) * 3), color, size, align, alpha * show);
         };
         const count = (value, at, duration = .7) => Math.floor(Math.max(0, value) * reveal(at, duration));
         text('TRANSIT MANIFEST', cx, top + 12, '#9fb6d0', 5, 'center', .42);
@@ -6643,12 +6658,12 @@
         g.save();
         g.globalAlpha = barAlpha;
         for (let i = 0; i < DECKS.length * FLOORS_PER_DECK; i++) {
-          const pulse = i === step ? .5 + .5 * Math.sin(t * 3.2) : 1;
+          const pulse = i === step ? .5 + .5 * Math.sin(uiT * 3.2) : 1;
           const color = i < step ? T('#7ff0e0') : i === step ? tintMix(accent, '#ffffff', .24 + pulse * .22) : T('#33465d');
-          rect(start + i * (segW + segGap), top + 66 + depart * 42, segW, 4, color);
+          rect(start + i * (segW + segGap), top + 66, segW, 4, color);
         }
         g.restore();
-        rect(left + 10, top + 76 + depart * 42, panelW - 20, 1, tintMix(accent, '#0b0814', .48));
+        rect(left + 10, top + 76, panelW - 20, 1, tintMix(accent, '#0b0814', .48));
         text('CARRYOVER', left + 12, top + 88, '#9fb6d0', 5, 'left', 1.25);
         const cols = [left + 12 + inner * .18, cx, right - 12 - inner * .18];
         text('HP', cols[0], top + 101, '#7dff9a', 5, 'center', 1.42);
@@ -6659,7 +6674,7 @@
         text(String(count(summary.credits, 1.62)), cols[2], top + 113, '#fff1d0', 8, 'center', 1.62);
         text('LOADOUT', left + 12, top + 128, '#9fb6d0', 5, 'left', 1.76);
         text((WEAPONS[summary.weapon]?.name || '').toUpperCase(), right - 12, top + 128, WEAPONS[summary.weapon]?.light || '#fff6dc', 6, 'right', 1.76);
-        rect(left + 10, top + 137 + depart * 42, panelW - 20, 1, tintMix(accent, '#0b0814', .48));
+        rect(left + 10, top + 137, panelW - 20, 1, tintMix(accent, '#0b0814', .48));
         text('RUN SUMMARY', left + 12, top + 149, '#9fb6d0', 5, 'left', 1.95);
         text(`${String(count(summary.kills, 2.05, .85)).padStart(2, '0')} HOSTILES`, left + 12, top + 164, '#e6edf5', 6, 'left', 2.05, .5);
         const sec = count(summary.seconds, 2.05, .85);
@@ -7793,7 +7808,7 @@
                 game.particles.push({ x: b.x + Math.random() * b.w, y: b.y + Math.random() * b.h, vx: (Math.random() - .5) * 20, vy: -30 - Math.random() * 40, life: .35, maxLife: .35, color: Math.random() > .5 ? '#ffb23c' : '#ffe08a', size: 1, type: 'mote' });
               }
             }
-            if (darknessAt(e.x) > 0) continue;
+            if (enemyDarkness(e) > 0) continue;
             if (e.stun > 0) {
               e.stun -= dt;
               continue;
@@ -11310,7 +11325,7 @@
         if (game.floor) {
           const L = game.layout || SHIP_LAYOUT;
           for (const [kind, wx, y, room] of L.wall) {
-            if (!vis(wx) || darknessAt(wx) > .5) continue;
+            if (!vis(wx) || darknessAt(wx, y + 8) > .5) continue;
             if (kind === 'monitor') addLight(wx + 14, y + 8, 22, T(DC.glow), .22);
             else if (kind === 'terminal') addLight(wx + 8, y + 6, 14, T(DC.glow), .16);
             else if (kind === 'controlPanel') addLight(wx + 11, y + 8, 14, T(DC.glow), .1);
@@ -11319,12 +11334,12 @@
             else if (kind === 'junctionBox' && (t * 1.3 + wx * .07) % 4 < .22) addLight(wx + 16, y + 13, 16, '#ffe2a0', .55);
           }
           for (const [kind, wx] of L.floor) {
-            if (!vis(wx) || darknessAt(wx) > .5) continue;
+            if (!vis(wx) || darknessAt(wx, FLOOR - 16) > .5) continue;
             if (kind === 'console') addLight(wx + 11, FLOOR - 21, 16, T(DC.glow), .15);
             else if (kind === 'canister') addLight(wx + 6, FLOOR - 12, 11, T(DC.glow), .14);
             else if (kind === 'serverRack') addLight(wx + 12, FLOOR - 24, 12, T(DC.glow), .08);
           }
-          for (const [wx, ww] of L.windows) if (vis(wx, ww) && darknessAt(wx + ww / 2) < .5) addLight(wx + ww / 2, 100, ww * .55, '#9fc4dd', .06);
+          for (const [wx, ww] of L.windows) if (vis(wx, ww) && darknessAt(wx + ww / 2, 100) < .5) addLight(wx + ww / 2, 100, ww * .55, '#9fc4dd', .06);
           if (game.floor.rooms[FLOOR_ROOMS - 1].cleared) addLight(EXIT_X, FLOOR - 26, 38, T(DC.glow), .2 + .3 * game.floor.exitOpen);
           const spawnOpen = airlockOpen('spawn');
           if (spawnOpen > 0) addLight(SPAWN_X, FLOOR - 26, 44, '#cfe8f2', .4 * spawnOpen);
