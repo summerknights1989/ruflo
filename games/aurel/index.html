@@ -2097,7 +2097,7 @@
       const L1 = 154;
       const L2 = 114;
       const FLOOR_NUMBER = 1;
-      const BUILD = 47;
+      const BUILD = 48;
       const POWER_MAX = 20; // 15 live levels + 5 stored; damage, range and looks cap at 15
       const POWER_LIVE = 15;
       const powerTier = power => Math.min(POWER_LIVE, power) >= 15 ? 3 : power >= 10 ? 2 : power >= 5 ? 1 : 0;
@@ -2928,7 +2928,9 @@
         const chime = (notes, gap, type, dur, vol) => notes.forEach((f, i) => tone(at + i * gap, sfxBus, type, f, f, dur, vol));
         const SFX = {
           laser(tier = 0) {
-            // Bright click, a falling pew, and a short tail that grows with the tier.
+            // A tight three-band bolt: a quiet sub thump, a warm mid body, then a bright snap.
+            tone(at, sfxBus, 'sine', 105, 42, .1, .032, .002);
+            noise(at, sfxBus, .045, .022, 'bandpass', 760, 310, 1.3);
             tone(at, sfxBus, 'square', 1800 + tier * 120, 1400, .025, .03);
             tone(at + .005, sfxBus, 'square', 980 + tier * 90, 220 + tier * 40, .1 + tier * .02, .045);
             tone(at, sfxBus, 'sawtooth', 2200 + tier * 160, 540, .06, .016);
@@ -3038,48 +3040,81 @@
             if (k > .8) tone(at, sfxBus, 'sine', 90, 40, .35, .1);
           },
           arcZap(n = 0) {
-            noise(at, sfxBus, .05, .018 + n * .006, 'highpass', 3500, 5500);
-            tone(at, sfxBus, 'square', 90 + Math.random() * 40, 70, .05, .012 + n * .004);
+            // A compact bass tick, buzzy mid zap, and a brittle high-voltage crack.
+            const level = 1 + Math.min(3, n) * .08;
+            tone(at, sfxBus, 'sine', 82, 34, .11, .055 * level, .002);
+            noise(at, sfxBus, .045, .024 * level, 'bandpass', 950, 210, 2.2);
+            tone(at, sfxBus, 'triangle', 620 + Math.random() * 260, 180, .07, .023 * level, .001);
+            noise(at + .003, sfxBus, .055, .032 * level, 'highpass', 3400, 6200);
+            if (n > 1) tone(at + .008, sfxBus, 'square', 1300, 430, .045, .012);
           },
-          // Stage 4 guns: a wet pop, a soft wobble, a bright ping with a shimmer, a low whoomp.
+          // Acid: suctiony bass, thick filtered goo, little pitched bubbles, and a wet splat on contact.
           acidFire() {
-            // Bubbly triple pop.
+            tone(at, sfxBus, 'sine', 105, 37, .22, .075, .002);
+            noise(at, sfxBus, .17, .065, 'lowpass', 1200, 160, 1.1);
+            tone(at + .006, sfxBus, 'triangle', 320, 110, .14, .045);
             for (let i = 0; i < 3; i++) {
-              noise(at + i * .03, sfxBus, .06, .04, 'bandpass', 600 + i * 250, 250, 1.6);
-              tone(at + i * .03, sfxBus, 'triangle', 460 + i * 120, 160, .07, .024);
+              const when = at + .025 + i * .035;
+              tone(when, sfxBus, 'sine', 330 + i * 105, 105 + i * 17, .105, .026, .004);
+              tone(when + .008, sfxBus, 'triangle', 640 + i * 120, 260, .055, .012);
             }
+            noise(at + .045, sfxBus, .09, .016, 'highpass', 2600, 4600);
+          },
+          acidSplat(tier = 0) {
+            const level = 1 + Math.min(2, tier) * .08;
+            tone(at, sfxBus, 'sine', 118, 34, .24, .075 * level, .002);
+            noise(at, sfxBus, .16, .055 * level, 'lowpass', 1000, 100, 1);
+            tone(at + .01, sfxBus, 'triangle', 260, 86, .12, .025 * level);
+            noise(at + .015, sfxBus, .1, .022, 'bandpass', 740, 250, 2);
+            tone(at + .04, sfxBus, 'sine', 190, 90, .08, .016);
           },
           plasmaFire() {
-            // Resonant wobble: two detuned sines sliding up with a slow vibrato.
-            tone(at, sfxBus, 'sine', 300, 520, .22, .04, .03);
-            tone(at, sfxBus, 'sine', 306, 540, .22, .03, .03);
-            tone(at + .02, sfxBus, 'triangle', 150, 260, .24, .025, .03);
-            noise(at, sfxBus, .1, .012, 'bandpass', 2400, 3000, 2);
+            // Sub pulse under a detuned, singing orb, with a small crackle on its bright edge.
+            tone(at, sfxBus, 'sine', 88, 32, .32, .085, .003);
+            tone(at, sfxBus, 'sine', 250, 510, .23, .035, .03);
+            tone(at, sfxBus, 'sine', 257, 530, .23, .03, .03);
+            tone(at + .02, sfxBus, 'triangle', 160, 330, .24, .025, .03);
+            noise(at, sfxBus, .1, .014, 'bandpass', 2300, 3400, 2);
+            noise(at + .015, sfxBus, .045, .01, 'highpass', 4400, 7200);
           },
-          starFire() {
-            // Glassy three-note chime.
-            chime([1568, 2093, 2637], .025, 'triangle', .12, .026);
-            tone(at + .03, sfxBus, 'sine', 3136, 3136, .12, .014);
+          starFire(hue = 0) {
+            // A short pentatonic pluck: soft low click, warm note, and a clean octave sparkle.
+            const notes = [523.25, 587.33, 659.25, 783.99, 880, 1046.5];
+            const note = notes[Math.abs(Math.floor(hue)) % notes.length];
+            tone(at, sfxBus, 'sine', 118, 54, .1, .035, .002);
+            tone(at, sfxBus, 'triangle', note, note * .82, .095, .025, .002);
+            tone(at + .012, sfxBus, 'sine', note * 2, note * 2, .065, .012);
+            tone(at + .028, sfxBus, 'triangle', note * 1.5, note * 1.5, .06, .01);
+            noise(at + .004, sfxBus, .02, .014, 'highpass', 5200);
           },
           starBounce() { tone(at, sfxBus, 'triangle', 1320, 1980, .06, .022); },
-          sparkFire() {
-            // Shotgun crack: a sharp noise burst, a low thud and a fizz of sparks.
-            noise(at, sfxBus, .09, .11, 'bandpass', 1800, 400, .9);
-            tone(at, sfxBus, 'square', 160, 50, .12, .06);
-            noise(at + .04, sfxBus, .22, .035, 'highpass', 5000, 8000);
+          sparkFire(tier = 0) {
+            // Shotgun report: sub kick, crunchy mid blast, sharp transient, and a fading pellet hiss.
+            const level = 1 + Math.min(3, tier) * .04;
+            tone(at, sfxBus, 'sine', 118, 34, .2, .1 * level, .002);
+            noise(at, sfxBus, .11, .08 * level, 'bandpass', 1600, 300, .9);
+            noise(at, sfxBus, .035, .09, 'highpass', 6200, 2400);
+            tone(at + .002, sfxBus, 'triangle', 240, 72, .11, .035 * level);
+            tone(at + .008, sfxBus, 'square', 780, 210, .055, .018);
+            noise(at + .035, sfxBus, .16, .026, 'highpass', 4700, 7800);
           },
           voidFire() {
-            tone(at, sfxBus, 'sine', 140, 50, .35, .07);
-            noise(at, sfxBus, .25, .04, 'lowpass', 600, 150);
+            // A swallowed bass thump and low-mid suction, capped with a thin spectral pull.
+            tone(at, sfxBus, 'sine', 90, 28, .38, .08);
+            tone(at + .005, sfxBus, 'triangle', 220, 70, .22, .03);
+            noise(at, sfxBus, .25, .035, 'lowpass', 650, 120);
+            noise(at + .025, sfxBus, .18, .012, 'highpass', 1200, 5200);
           },
           voidPull() {
             tone(at, sfxBus, 'sawtooth', 70, 140, .8, .022, .2);
             tone(at, sfxBus, 'sine', 900, 1800, .8, .012, .3);
+            noise(at, sfxBus, .65, .018, 'bandpass', 360, 1100, 1.2);
           },
           voidCollapse() {
             noise(at, sfxBus, .4, .12, 'lowpass', 2500, 120, 1);
             tone(at, sfxBus, 'sine', 180, 30, .45, .14);
             tone(at + .02, sfxBus, 'square', 1200, 200, .12, .03);
+            noise(at + .04, sfxBus, .16, .018, 'highpass', 3000, 5200);
           },
           // Slimes: gurgles, wet hops, a splat. Sentry: a short zap. Warden: shots clank off the plate.
           electrocute() {
@@ -4306,13 +4341,27 @@
         } else if (b.kind === 'acid' || (b.kind === 'enemy' && b.tar)) {
           b.dripT = (b.dripT || 0) - dt;
           if (b.dripT > 0) return;
-          b.dripT = .05;
-          if (b.kind === 'acid' && Math.random() < .5) game.particles.push({ type: 'smoke', x: b.x + 2, y: b.y + 2, vx: (Math.random() - .5) * 10, vy: -14 - Math.random() * 10, life: .5, maxLife: .5, color: '#2a8a3a', inner: '#5fe36b', size: 2, grow: 4 });
+          b.dripT = b.kind === 'acid' ? .04 : .05;
+          if (b.kind === 'acid') {
+            const ux = b.dirX ?? (Math.sign(b.vx) || 1);
+            const uy = b.dirY ?? 0;
+            game.particles.push({ type: 'smoke', x: b.x + b.w / 2 - ux * 3, y: b.y + b.h / 2 - uy * 3,
+              vx: -ux * 10 + (Math.random() - .5) * 12, vy: 8 + Math.random() * 14, life: .32, maxLife: .32,
+              color: '#174c24', inner: '#5fe36b', size: 1.5, grow: 2.5 });
+            if (Math.random() < .55) game.particles.push({ type: 'drip', x: b.x + b.w / 2, y: b.y + b.h / 2,
+              vx: -ux * 8 + (Math.random() - .5) * 18, vy: 12 + Math.random() * 20, life: .3, maxLife: .3,
+              color: Math.random() > .5 ? '#9cff8a' : '#2a8a3a', size: 2 });
+          }
           const life = .25 + Math.random() * .15;
           game.particles.push({ x: b.x + b.w / 2, y: b.y + b.h / 2, vx: (Math.random() - .5) * 20, vy: 10 + Math.random() * 20, life, maxLife: life,
             color: b.tar ? (Math.random() > .5 ? '#1d1830' : PAL.alien) : (Math.random() > .5 ? '#5fe36b' : '#2a8a3a'), size: 1 });
         } else if (b.kind === 'spark') {
-          if (Math.random() < .6) game.particles.push({ x: b.x + 1, y: b.y + 1, vx: (Math.random() - .5) * 30, vy: (Math.random() - .5) * 30 + 10, life: .14, maxLife: .14, color: Math.random() > .5 ? '#ffe95a' : '#fff7b0', size: 1 });
+          const ux = b.dirX ?? (Math.sign(b.vx) || 1);
+          const uy = b.dirY ?? 0;
+          game.particles.push({ type: 'streak', x: b.x + b.w / 2 - ux * 2, y: b.y + b.h / 2 - uy * 2,
+            ux, uy, len: 4, vx: 0, vy: 0, life: .11, maxLife: .11, color: '#ffe95a', size: 1, plain: true });
+          if (Math.random() < .35) game.particles.push({ x: b.x + 1, y: b.y + 1, vx: -ux * 16 + (Math.random() - .5) * 24, vy: -uy * 16 + (Math.random() - .5) * 24 + 6,
+            life: .14, maxLife: .14, color: Math.random() > .5 ? '#ffe95a' : '#fff7b0', size: 1 });
         } else if (b.kind === 'plasma') {
           b.wispT = (b.wispT || 0) - dt;
           if (b.wispT > 0) return;
@@ -4321,11 +4370,9 @@
           game.particles.push({ x: b.x + b.w / 2 + (Math.random() - .5) * 4, y: b.y + b.h / 2 + (Math.random() - .5) * 4, vx: -b.vx * .15 + (Math.random() - .5) * 20,
             vy: -b.vy * .15 + (Math.random() - .5) * 20, life, maxLife: life, color: Math.random() > .5 ? '#b07cff' : '#5a3aa8', size: Math.random() > .6 ? 2 : 1, type: 'mote' });
         } else if (b.kind === 'star') {
-          // Rainbow trail: a thick streak of the next colour every frame plus drifting glitter.
-          b.hue = (b.hue || 0) + 1;
-          game.particles.push({ type: 'streak', x: b.x + b.w / 2 - b.dirX * 4, y: b.y + b.h / 2 - b.dirY * 4, ux: b.dirX, uy: b.dirY, len: 8, vx: 0, vy: 0,
-            life: .26, maxLife: .26, color: RAINBOW[b.hue % 6], size: 3, plain: true });
-          if (Math.random() < .7) game.particles.push({ type: 'twinkle', x: b.x + b.w / 2 + (Math.random() - .5) * 10, y: b.y + b.h / 2 + (Math.random() - .5) * 10, vx: (Math.random() - .5) * 30, vy: -10 + (Math.random() - .5) * 30, life: .4, maxLife: .4, color: RAINBOW[Math.floor(Math.random() * 6)], size: 1 });
+          // Keep hue cycling; the bullet renderer draws a short curved stream from recent positions.
+          b.hue = ((b.hue || 0) + 1) % 6;
+          if (Math.random() < .42) game.particles.push({ type: 'twinkle', x: b.x + b.w / 2 + (Math.random() - .5) * 10, y: b.y + b.h / 2 + (Math.random() - .5) * 10, vx: (Math.random() - .5) * 30, vy: -10 + (Math.random() - .5) * 30, life: .3, maxLife: .3, color: RAINBOW[Math.floor(Math.random() * 6)], size: 1 });
         } else if (b.kind === 'void') {
           b.moteT = (b.moteT || 0) - dt;
           if (b.moteT > 0 || b.phase !== 'fly') return;
@@ -4985,7 +5032,7 @@
           drawWeaponSymbol(g, o.gun, x - 4.5, y - 4.5);
         }
       }
-      // Electric Arc beam: jittered zigzag (blue body, white core) to each chained target, with contact sparks.
+      // Electric Arc beam: a restless blue-white filament with lopsided forks and contact sparks.
       function drawArc(cam) {
         const p = game.player;
         if (!p.arcOn || !p.arc) return;
@@ -5043,15 +5090,35 @@
           g.globalAlpha = i ? .8 : 1;
           for (let k = 1; k < zig.length; k++) pixelLine(Math.round(zig[k - 1][0] - cam), Math.round(zig[k - 1][1]), Math.round(zig[k][0] - cam), Math.round(zig[k][1]), strand ? '#8cc8ff' : '#4aa8ff', tier >= 1 && !strand ? 3 : 2);
           for (let k = 1; k < zig.length; k++) pixelLine(Math.round(zig[k - 1][0] - cam), Math.round(zig[k - 1][1]), Math.round(zig[k][0] - cam), Math.round(zig[k][1]), '#ffffff', 1);
-          // Forks: a few thin branches that split off and fade.
-          g.globalAlpha = .45;
-          for (let k = 3; k < zig.length - 2; k += 4) {
-            const side = jit(i + 3, k) > 0 ? 1 : -1;
-            const fx = zig[k][0] + (nx * side * 7 + (bx - ax) / len * 4) * (.6 + Math.abs(jit(i, k + 5)));
-            const fy = zig[k][1] + (ny * side * 7 + (by - ay) / len * 4) * (.6 + Math.abs(jit(i, k + 5)));
-            pixelLine(Math.round(zig[k][0] - cam), Math.round(zig[k][1]), Math.round(fx - cam), Math.round(fy), '#4aa8ff', 1);
-            pixelLine(Math.round(fx - cam), Math.round(fy), Math.round(fx + nx * side * 3 - cam), Math.round(fy + ny * side * 3 + jit(k, i) * 4), '#bfe6ff', 1);
+          // Forks are hash-jittered independently: uneven spacing, mixed reach, and occasional split tips.
+          if (strand === 0) for (let k = 2; k < zig.length - 1; k++) {
+            const roll = jit(i * 17 + 29, k * 13 + strand * 7);
+            if (roll < .12) continue;
+            const side = jit(i * 23 + 41, k * 19 + 5) > 0 ? 1 : -1;
+            const sx = zig[k][0];
+            const sy = zig[k][1];
+            const dx = (bx - ax) / len;
+            const dy = (by - ay) / len;
+            const reach = 4 + (jit(i * 31 + 7, k * 11 + 3) + .5) * 12;
+            const along = jit(i * 37 + 13, k * 7 + 9) * 10;
+            const bend = jit(i * 43 + 3, k * 17 + 1) * reach * .34;
+            const mx = sx + dx * along * .45 + nx * side * reach * .56 + nx * bend;
+            const my = sy + dy * along * .45 + ny * side * reach * .56 + ny * bend;
+            const ex = sx + dx * along + nx * side * reach;
+            const ey = sy + dy * along + ny * side * reach;
+            g.globalAlpha = .22 + (roll + .5) * .48;
+            pixelLine(Math.round(sx - cam), Math.round(sy), Math.round(mx - cam), Math.round(my), '#4aa8ff', 1);
+            pixelLine(Math.round(mx - cam), Math.round(my), Math.round(ex - cam), Math.round(ey), '#8cc8ff', 1);
+            if (roll > .32) {
+              const twigSide = jit(i * 47 + 5, k * 23 + 3) > 0 ? 1 : -1;
+              const twig = 3 + (jit(i * 53 + 11, k * 5 + 7) + .5) * 7;
+              const tx = ex + nx * twigSide * twig + dx * jit(k * 11, i * 17) * 2;
+              const ty = ey + ny * twigSide * twig + dy * jit(k * 19, i * 7) * 2;
+              pixelLine(Math.round(ex - cam), Math.round(ey), Math.round(tx - cam), Math.round(ty), '#d9efff', 1);
+              rect(tx - cam, ty, 1, 1, '#ffffff');
+            }
           }
+          g.globalAlpha = .5;
           if (chain.length) for (let k = 0; k < 3; k++) rect(bx - cam + jit(k, 9) * 10, by + jit(k, 7) * 10, 1, 1, '#bfe6ff');
         }
         g.restore();
@@ -5257,22 +5324,33 @@
           g.save();
           g.globalAlpha = Math.min(1, k * 1.5);
           const w = Math.max(1, Math.round(b.w * (.55 + k * .45)));
-          // Body: dark red edge -> red-orange -> orange -> amber -> cream -> white core.
-          g.globalAlpha = Math.min(1, k * 1.5) * .55;
-          pixelLine(x0, b.y0, x1, b.y1, '#5a1428', w + 4);
-          // Light at the edges, dark at the heart: cream rim -> amber -> orange -> red-orange core.
-          g.globalAlpha = Math.min(1, k * 1.5);
-          pixelLine(x0, b.y0, x1, b.y1, '#fff0c4', w + 2);
-          pixelLine(x0, b.y0, x1, b.y1, '#ffb23c', w);
-          if (w >= 2) pixelLine(x0, b.y0, x1, b.y1, '#ff6a1a', w - 1);
-          if (w >= 4) pixelLine(x0, b.y0, x1, b.y1, '#c8401a', w - 3);
-          if (w >= 6) pixelLine(x0 + ux * 2, b.y0 + uy * 2, x1, b.y1, '#7a1f22', 1);
+          // PixelLine stamps squares from their upper-left; compensate each width to share one centerline.
+          const stroke = (ax, ay, bx, by, color, width, ox = 0, oy = 0) => {
+            const pad = (w - width) / 2;
+            pixelLine(ax + pad + ox, ay + pad + oy, bx + pad + ox, by + pad + oy, color, width);
+          };
+          // Cross-section reads hot on both sides and dark through its heart, even at tap width.
+          const beamAlpha = Math.min(1, k * 1.5);
+          g.globalAlpha = beamAlpha * .55;
+          stroke(x0, b.y0, x1, b.y1, '#281126', w + 4);
+          g.globalAlpha = beamAlpha;
+          stroke(x0, b.y0, x1, b.y1, '#fff0c4', w + 2);
+          stroke(x0, b.y0, x1, b.y1, '#ffb23c', w);
+          if (w >= 3) stroke(x0, b.y0, x1, b.y1, '#ed6030', w - 1);
+          if (w >= 5) stroke(x0, b.y0, x1, b.y1, '#7a1f22', w - 3);
+          stroke(x0, b.y0, x1, b.y1, '#24101f', Math.max(1, Math.round(w * .34)));
+          if (w >= 6) stroke(x0, b.y0, x1, b.y1, '#160c1c', 1);
+          // Fine pale rails sit on the two lit edges, not over the dark core.
+          g.globalAlpha = beamAlpha * .72;
+          const edge = w / 2 + 1;
+          for (const side of [-1, 1]) stroke(x0, b.y0, x1, b.y1, '#fff7dc', 1, nx * edge * side, ny * edge * side);
           // The last fifth flares wider, and heat ripples drift along both edges.
           const fx = x1 - ux * len * .2;
           const fy = b.y1 - uy * len * .2;
-          g.globalAlpha = Math.min(1, k * 1.5) * .8;
-          pixelLine(fx, fy, x1, b.y1, '#ffb23c', w + 2);
-          pixelLine(fx, fy, x1, b.y1, '#fff0c4', w);
+          g.globalAlpha = beamAlpha * .8;
+          stroke(fx, fy, x1, b.y1, '#fff0c4', w + 2);
+          stroke(fx, fy, x1, b.y1, '#ffb23c', w);
+          stroke(fx, fy, x1, b.y1, '#24101f', Math.max(1, Math.round(w * .34)));
           for (let d = ((visualTime * 200) % 12); d < len; d += 12) {
             const side = Math.floor(d / 12) % 2 ? 1 : -1;
             rect(x0 + ux * d + nx * side * (w + 2), b.y0 + uy * d + ny * side * (w + 2), 2, 1, '#ffd08a');
@@ -5293,8 +5371,8 @@
           const ring = er + 4 + Math.round((1 - k) * 10);
           for (let a = 0; a < 20; a++) rect(x1 + Math.cos(a * Math.PI / 10) * ring, b.y1 + Math.sin(a * Math.PI / 10) * ring, 1, 1, '#ffd08a');
           if (b.full) {
-            g.globalAlpha = .16 * k;
-            pixelLine(x0, b.y0, x1, b.y1, '#ffffff', w + 2);
+            g.globalAlpha = .2 * k;
+            for (const side of [-1, 1]) stroke(x0, b.y0, x1, b.y1, '#ffffff', 1, nx * edge * side, ny * edge * side);
           }
           g.restore();
         }
@@ -5660,9 +5738,10 @@
               life: 1, age: 0, kind: 'spark', damage: D * 2 / 6, range: R, tier: powerTier(p.power), salvo });
           }
           for (let i = 0; i < 8; i++) game.particles.push({ type: 'twinkle', x: ox + dir.x * 6, y: oy + dir.y * 6, vx: dir.x * 60 + (Math.random() - .5) * 120, vy: dir.y * 60 + (Math.random() - .5) * 120, life: .35, maxLife: .35, color: Math.random() > .5 ? '#fff7b0' : '#ffe95a', size: 1 });
+          game.particles.push({ type: 'blast', x: ox + dir.x * 5, y: oy + dir.y * 5, angle: base, len: 18, spread: 13, life: .1, maxLife: .1 });
           p.fireCd = .44;
           addHeat(2);
-          Sound.sfx('sparkFire');
+          Sound.sfx('sparkFire', powerTier(p.power));
           game.shake = Math.max(game.shake, 1);
         } else if (gun === 'acid') {
           // Three pellets in a tight fan (0.5D each) that droop with distance; a pellet that lands on
@@ -5684,12 +5763,13 @@
           addHeat(2);
           Sound.sfx('plasmaFire');
         } else if (gun === 'rainbow') {
-          // White stars (1.05D) with rainbow trails; they bounce once off the floor, ceiling and doors.
+          // Rainbow bullets keep their established speed, cadence, damage, and bounce behavior.
+          const hue = Math.floor(Math.random() * 6);
           game.bullets.push({ x: ox - 3, y: oy - 3, w: 7, h: 7, vx: dir.x * 280, vy: dir.y * 280, dirX: dir.x, dirY: dir.y,
-            life: 2, age: 0, kind: 'star', damage: D, bounces: powerTier(p.power) >= 2 ? 2 : 1, hue: Math.floor(Math.random() * 6), range: R, tier: powerTier(p.power) });
+            life: 2, age: 0, kind: 'star', damage: D, bounces: powerTier(p.power) >= 2 ? 2 : 1, hue, range: R, tier: powerTier(p.power) });
           p.fireCd = .22;
           addHeat(1);
-          Sound.sfx('starFire');
+          Sound.sfx('starFire', hue);
         } else if (gun === 'void') {
           // A slow dark orb: near an enemy it anchors, pulls everything within 80px toward it for 0.8s,
           // then collapses for 5D on everything within reach.
@@ -8012,6 +8092,7 @@
           if (remove) {
             const bx = b.x + b.w / 2;
             const by = b.y + b.h / 2;
+            if (b.kind === 'acid' && (struck || b.y + b.h >= FLOOR)) Sound.sfx('acidSplat', b.tier || 0);
             if (b.kind === 'heat' && (!struck || b.pierce)) {
               impactFx(bx, clamp(by, SHOT_TOP + 2, FLOOR - 1), '#ffb23c', b.pierce ? 1.1 : .6);
               for (let k = 0; k < (b.pierce ? 4 : 2); k++) emitSmoke(bx, clamp(by, SHOT_TOP + 2, FLOOR - 2), 1);
@@ -8026,7 +8107,8 @@
               impactFx(bx, by, b.small ? '#ffd27a' : '#ffb45a', b.small ? .4 : .6);
               for (let s = 0; s < (b.small ? 1 : 3); s++) emitSmoke(bx, by, 1);
             } else if (b.kind === 'acid' && !struck) {
-              burst(bx, Math.min(by, FLOOR - 1), '#5fe36b', 4, 40);
+              impactFx(bx, clamp(by, SHOT_TOP + 2, FLOOR - 1), '#5fe36b', .55);
+              for (let s = 0; s < 4; s++) game.particles.push({ type: 'drip', x: bx, y: by, vx: (Math.random() - .5) * 90, vy: -25 - Math.random() * 55, life: .35, maxLife: .35, color: s % 2 ? '#9cff8a' : '#2a8a3a', size: 2 });
             } else if (b.kind === 'plasma' && !struck) impactFx(bx, clamp(by, SHOT_TOP + 2, FLOOR - 1), '#b07cff', .8);
             else if (b.kind === 'star' && !struck) impactFx(bx, clamp(by, SHOT_TOP + 2, FLOOR - 1), '#ffffff', .6);
             game.bullets.splice(i, 1);
@@ -13259,24 +13341,31 @@
               g.restore();
             }
           } else if (b.kind === 'spark') {
-            // Spark: a tumbling four-point star that twinkles between + and x, with a glow and a tail.
+            // A short, directional shotgun pellet: dark jacket, brass body, and a hot yellow tip.
             const cx = Math.round(b.x + b.w / 2 - cam);
             const cy = Math.round(b.y + b.h / 2);
-            const fl = Math.floor(b.age * 24 + cx) % 2;
+            const ux = b.dirX ?? (Math.sign(b.vx) || 1);
+            const uy = b.dirY ?? 0;
+            const nx = -uy;
+            const ny = ux;
+            const P = (d, off) => [cx + ux * d + nx * off, cy + uy * d + ny * off];
+            const pulse = Math.floor(b.age * 32 + (b.salvo || 0)) % 2;
             g.save();
             g.globalCompositeOperation = 'lighter';
             g.imageSmoothingEnabled = true;
-            g.globalAlpha = .35;
-            g.drawImage(lightSprite('#ffe95a'), cx - 7, cy - 7, 14, 14);
+            g.globalAlpha = .32;
+            g.drawImage(lightSprite('#ffe95a'), cx - 6, cy - 6, 12, 12);
             g.restore();
             g.imageSmoothingEnabled = false;
-            rect(cx - 3 - Math.round((b.dirX || 0) * 3), cy - Math.round((b.dirY || 0) * 3), 2, 1, '#b89a1a');
-            if (fl) { rect(cx - 3, cy, 7, 1, '#ffe95a'); rect(cx, cy - 3, 1, 7, '#ffe95a'); }
-            else for (const [sx, sy] of [[-2, -2], [2, -2], [-2, 2], [2, 2], [-1, -1], [1, -1], [-1, 1], [1, 1]]) rect(cx + sx, cy + sy, 1, 1, '#ffe95a');
-            rect(cx - 1, cy - 1, 3, 3, '#fff7b0');
-            rect(cx, cy, 1, 1, '#ffffff');
+            fillPoly([P(3, 0), P(1, 1.7), P(-3, 1.35), P(-5, 0), P(-3, -1.35), P(1, -1.7)], '#5a4411');
+            fillPoly([P(2.5, 0), P(.7, 1), P(-3.2, .8), P(-4, 0), P(-3.2, -.8), P(.7, -1)], '#b89a1a');
+            fillPoly([P(2, 0), P(.5, .5), P(-2.5, .45), P(-3.2, 0), P(-2.5, -.45), P(.5, -.5)], pulse ? '#fff7b0' : '#ffe95a');
+            const [tx, ty] = P(2.5, 0);
+            rect(tx - 1, ty - 1, 2, 2, '#ffffff');
+            const [sx, sy] = P(-4, 0);
+            pixelLine(sx, sy, ...P(-7 - pulse, 0), '#d3b53a', 1);
           } else if (b.kind === 'acid') {
-            // Acid droplet: a teardrop with a pointed tail, a dark rim, and a gloss bead.
+            // Fat glossy glob with an uneven skin, sticky strings, trailing beads, and a toxic halo.
             const cx = b.x + b.w / 2 - cam;
             const cy = b.y + b.h / 2;
             const len = Math.hypot(b.vx, b.vy) || 1;
@@ -13285,9 +13374,10 @@
             const nx = -uy;
             const ny = ux;
             const P = (d, off) => [cx + ux * d + nx * off, cy + uy * d + ny * off];
-            // Tier 1: bigger drop with a gloss ring. Tier 2: two satellite drips. Tier 3: toxic halo.
             const tier = b.tier || 0;
             const sz = 1 + tier * .18;
+            const wobble = Math.sin(b.age * 17) * .65;
+            const wobble2 = Math.cos(b.age * 13) * .55;
             if (tier >= 3) {
               g.save();
               g.globalCompositeOperation = 'lighter';
@@ -13297,11 +13387,19 @@
               g.restore();
               g.imageSmoothingEnabled = false;
             }
-            fillPoly([P(3 * sz, 0), P(1 * sz, 3 * sz), P(-2 * sz, 2.5 * sz), P(-7 * sz, 0), P(-2 * sz, -2.5 * sz), P(1 * sz, -3 * sz)], '#0f3a1c');
-            fillPoly([P(2 * sz, 0), P(1 * sz, 2 * sz), P(-2 * sz, 1.5 * sz), P(-5 * sz, 0), P(-2 * sz, -1.5 * sz), P(1 * sz, -2 * sz)], '#2a8a3a');
-            fillPoly([P(2 * sz, 0), P(0, 1 * sz), P(-3 * sz, 0), P(0, -1 * sz)], '#5fe36b');
+            for (let i = 2; i >= 0; i--) {
+              const d = 7 + i * 2.5;
+              const off = Math.sin(b.age * 15 - i * 2.1) * (1.2 + i * .45);
+              const [dx, dy] = P(-d, off);
+              rect(dx - 1, dy - 1, 3, 2, '#0f3a1c');
+              rect(dx, dy, 1, 1, i % 2 ? '#5fe36b' : '#2a8a3a');
+            }
+            fillPoly([P(3 * sz, 0), P(1 * sz, (2.7 + wobble) * sz), P(-2 * sz, (2.3 - wobble2) * sz), P(-7 * sz, 0), P(-2 * sz, (-2.4 - wobble2) * sz), P(1 * sz, (-2.8 + wobble) * sz)], '#0f3a1c');
+            fillPoly([P(2 * sz, 0), P(1 * sz, (1.9 + wobble * .6) * sz), P(-2 * sz, (1.5 - wobble2 * .6) * sz), P(-5 * sz, 0), P(-2 * sz, (-1.5 - wobble2 * .6) * sz), P(1 * sz, (-1.9 + wobble * .6) * sz)], '#2a8a3a');
+            fillPoly([P(2 * sz, 0), P(0, (1 + wobble * .3) * sz), P(-3 * sz, 0), P(0, (-1 - wobble2 * .3) * sz)], '#5fe36b');
             const [gx, gy] = P(0, -1);
             rect(gx, gy, 1, 1, '#c8ffc0');
+            rect(gx + nx * 1.5, gy + ny * 1.5, 1, 1, '#9cff8a');
             if (tier >= 1) rect(gx - 1, gy + 2, 1, 1, '#c8ffc0');
             if (tier >= 2) for (let i = 0; i < 2; i++) {
               const a = b.age * 12 + i * Math.PI;
@@ -13331,6 +13429,40 @@
             g.drawImage(lightSprite('#b07cff'), cx - 13, cy - 13, 26, 26);
             g.restore();
             g.imageSmoothingEnabled = false;
+            // Uneven plasma spines flicker out from the sphere as bright, pixel-edged ray sprites.
+            const rayTier = b.tier || 0;
+            const rayCount = 7 + (rayTier >= 1 ? 2 : 0) + (rayTier >= 3 ? 3 : 0);
+            const rays = [];
+            for (let i = 0; i < rayCount; i++) {
+              const a = b.age * (i % 2 ? -1.1 : .85) + i * Math.PI * 2 / rayCount + Math.sin(b.age * 11 + i * 3.7) * .12;
+              const nx = -Math.sin(a);
+              const ny = Math.cos(a);
+              const len = 5 + ((i * 7 + Math.floor(b.age * 18)) % 5) + rayTier * .45;
+              const bend = Math.sin(b.age * 19 + i * 4.3) * 2.2;
+              const sx = cx + Math.cos(a) * 4.4;
+              const sy = cy + Math.sin(a) * 4.4;
+              const mx = cx + Math.cos(a) * (7 + len * .35) + nx * bend * .45;
+              const my = cy + Math.sin(a) * (7 + len * .35) + ny * bend * .45;
+              const ex = cx + Math.cos(a) * (8 + len) + nx * bend;
+              const ey = cy + Math.sin(a) * (8 + len) + ny * bend;
+              rays.push({ sx, sy, mx, my, ex, ey, bright: Math.sin(b.age * 27 + i * 5.1) > -.15 });
+            }
+            g.save();
+            g.globalCompositeOperation = 'lighter';
+            g.imageSmoothingEnabled = true;
+            for (const ray of rays) {
+              g.globalAlpha = ray.bright ? .3 : .18;
+              g.drawImage(lightSprite('#b07cff'), ray.ex - 5, ray.ey - 5, 10, 10);
+            }
+            g.restore();
+            g.imageSmoothingEnabled = false;
+            for (const ray of rays) {
+              g.globalAlpha = ray.bright ? .92 : .62;
+              pixelLine(ray.sx, ray.sy, ray.mx, ray.my, '#5a3aa8', 2);
+              pixelLine(ray.mx, ray.my, ray.ex, ray.ey, '#d8baff', 1);
+              if (ray.bright) rect(ray.ex, ray.ey, 1, 1, '#ffffff');
+            }
+            g.globalAlpha = 1;
             // Tier 1: a second swirl ring. Tier 2: an outer halo ring with four motes. Tier 3: white
             // heart, a wider flare and a counter-rotating halo.
             const tier = b.tier || 0;
@@ -13356,48 +13488,48 @@
             rect(cx, cy - flare, 1, flare * 2 + 1, '#e2ccff');
             g.restore();
           } else if (b.kind === 'star') {
-            // A big star spinning on its axis: double rainbow rim, white body, a hot centre, towing a
-            // thick rainbow ribbon with glitter.
+            // Compact rainbow bullet with a staggered, gently snaking chain of recent shot sprites.
             const cx = b.x + b.w / 2 - cam;
             const cy = b.y + b.h / 2;
-            const a0 = b.age * 7;
+            const ux = b.dirX ?? (Math.sign(b.vx) || 1);
+            const uy = b.dirY ?? 0;
+            const nx = -uy;
+            const ny = ux;
+            const hue = (b.hue || 0) % 6;
+            const headDrift = Math.sin(b.age * 18 + hue * .8) * 1.5;
+            const headX = cx + nx * headDrift;
+            const headY = cy + ny * headDrift;
+            const P = (d, off) => [headX + ux * d + nx * off, headY + uy * d + ny * off];
             if (b.hist) {
               g.save();
-              b.hist.forEach(([hx, hy], i) => {
-                const u = (i + 1) / b.hist.length;
-                g.globalAlpha = u * .8;
-                const rr = Math.max(1, Math.round(u * 3.5));
-                sunRows(hx - cam, hy, rr, RAINBOW[(i + (b.hue || 0)) % 6]);
-                if (Math.floor(b.age * 30 + i) % 3 === 0) rect(hx - cam + (i % 2 ? 3 : -3), hy + (i % 3) - 1, 1, 1, '#ffffff');
-              });
+              for (let i = 0; i < b.hist.length - 1; i += 2) {
+                const [hx, hy] = b.hist[i];
+                const lag = 1 - i / Math.max(1, b.hist.length - 1);
+                const bend = Math.sin(b.age * 18 - lag * 7 + hue * .8) * (1 + lag * 3.2);
+                const sx = hx - cam + nx * bend;
+                const sy = hy + ny * bend;
+                const bead = RAINBOW[(hue - (b.hist.length - 1 - i) + 12) % 6];
+                g.globalAlpha = .68 * (1 - lag * .28);
+                rect(sx - 2, sy - 1, 4, 3, '#29143d');
+                rect(sx - 1, sy, 3, 1, bead);
+                rect(sx, sy, 1, 1, '#fff6a0');
+              }
               g.restore();
             }
-            const starPts = (ro, ri, a) => Array.from({ length: 10 }, (_, i) => {
-              const r = i % 2 ? ri : ro;
-              const a1 = a + i * Math.PI / 5 - Math.PI / 2;
-              return [cx + Math.cos(a1) * r, cy + Math.sin(a1) * r];
-            });
             g.save();
             g.globalCompositeOperation = 'lighter';
             g.imageSmoothingEnabled = true;
-            g.globalAlpha = .45;
-            g.drawImage(lightSprite('#ffffff'), cx - 10, cy - 10, 20, 20);
+            g.globalAlpha = .48;
+            g.drawImage(lightSprite('#ffffff'), headX - 9, headY - 9, 18, 18);
             g.restore();
             g.imageSmoothingEnabled = false;
-            // Tier 1: six points. Tier 2: bigger, with an inner star. Tier 3: eight points, double rim.
-            const tier = b.tier || 0;
-            const points = tier >= 3 ? 8 : tier >= 1 ? 6 : 5;
-            const starN = (ro, ri, a) => Array.from({ length: points * 2 }, (_, i) => {
-              const r = i % 2 ? ri : ro;
-              const a1 = a + i * Math.PI / points - Math.PI / 2;
-              return [cx + Math.cos(a1) * r, cy + Math.sin(a1) * r];
-            });
-            const big = (tier >= 2 ? 1.3 : 1) * 1.3;
-            fillPoly(starN(8 * big, 3.4 * big, -a0 * .5), RAINBOW[((b.hue || 0) + 3 + Math.floor(b.age * 10)) % 6]);
-            fillPoly(starN(6.4 * big, 2.7 * big, a0), RAINBOW[((b.hue || 0) + Math.floor(b.age * 10)) % 6]);
-            fillPoly(starN(4.6 * big, 1.9 * big, a0), '#ffffff');
-            if (tier >= 2) fillPoly(starN(2.6, 1.1, -a0), RAINBOW[((b.hue || 0) + 2) % 6]);
-            rect(cx - 1, cy - 1, 2, 2, '#fff6a0');
+            // A small pointed round, not an oversized star; the colored wake sells the rapid stream.
+            fillPoly([P(4.5, 0), P(1.5, 2.2), P(-3.8, 1.9), P(-6, 0), P(-3.8, -1.9), P(1.5, -2.2)], '#38234f');
+            fillPoly([P(4, 0), P(1.2, 1.5), P(-3.5, 1.2), P(-5, 0), P(-3.5, -1.2), P(1.2, -1.5)], RAINBOW[hue]);
+            fillPoly([P(2.6, 0), P(.8, .8), P(-2.7, .65), P(-3.8, 0), P(-2.7, -.65), P(.8, -.8)], RAINBOW[(hue + 2) % 6]);
+            fillPoly([P(2, 0), P(-2.5, .35), P(-3.1, 0), P(-2.5, -.35)], '#fff6a0');
+            const [tx, ty] = P(4, 0);
+            rect(tx - 1, ty - 1, 2, 2, '#ffffff');
           } else if (b.kind === 'void') {
             // Void orb: a black sphere inside a bright event horizon, a tilted accretion ring, three
             // motes caught in orbit, a dark wake behind it, and lensing streaks while it pulls.
@@ -13451,6 +13583,26 @@
                 rect(cx + Math.cos(a) * d, cy + Math.sin(a) * d, 2, 1, '#c8c8ff');
               }
             }
+            // Two broken, rotating rings made from tiny black sprite segments around the event horizon.
+            const blackSpriteRing = (rx, ry, angle, phase, count) => {
+              for (let i = 0; i < count; i++) {
+                if ((i + Math.floor(b.age * 18)) % 13 === 0) continue;
+                const q = i / count * Math.PI * 2 + phase;
+                const lx = Math.cos(q) * rx;
+                const ly = Math.sin(q) * ry;
+                const sx = cx + lx * Math.cos(angle) - ly * Math.sin(angle);
+                const sy = cy + lx * Math.sin(angle) + ly * Math.cos(angle);
+                const width = i % 5 === 0 ? 3 : 2;
+                rect(sx - width / 2, sy - 1, width, 2, '#303047');
+                rect(sx - width / 2, sy, width, 1, '#05050a');
+                if (i % 4 === 0) rect(sx, sy - 1, 1, 1, '#55556d');
+              }
+            };
+            g.save();
+            g.globalAlpha = .92;
+            blackSpriteRing(13, 4.5, b.age * .25, b.age * 1.15, 24);
+            blackSpriteRing(17, 5.5, -.72 - b.age * .17, -b.age * .9, 30);
+            g.restore();
             // Tier 1: a wider ring. Tier 2: two crossed rings. Tier 3: a white corona.
             const tier = b.tier || 0;
             const tilt = b.age * 2.4;
@@ -13621,6 +13773,18 @@
             g.globalAlpha = t;
             const r = Math.round(p.size * (1 - t) + 2);
             for (let a = 0; a < 16; a++) rect(x + Math.cos(a * Math.PI / 8) * r, p.y + Math.sin(a * Math.PI / 8) * r, 1, 1, p.color);
+          } else if (p.type === 'blast') {
+            const len = p.len * (.55 + .45 * t);
+            const spread = p.spread * (.45 + .55 * t);
+            g.save();
+            g.globalAlpha = .86 * t;
+            g.translate(Math.round(x), Math.round(p.y));
+            g.rotate(p.angle);
+            fillPoly([[0, -1], [len * .48, -spread * .34], [len, 0], [len * .48, spread * .34], [0, 1]], '#75601a');
+            fillPoly([[1, -1], [len * .5, -spread * .23], [len * .82, 0], [len * .5, spread * .23], [1, 1]], '#ffe95a');
+            fillPoly([[2, -.6], [len * .43, -spread * .1], [len * .68, 0], [len * .43, spread * .1], [2, .6]], '#fff7b0');
+            rect(2, -1, 2, 2, '#ffffff');
+            g.restore();
           } else if (p.type === 'flash') {
             const r = Math.round(2 + p.size * (1 - t));
             const d = Math.round(r * .7);
