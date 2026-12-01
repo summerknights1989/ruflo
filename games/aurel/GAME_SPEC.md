@@ -1,7 +1,7 @@
-# AUREL — Build 49 weapon balance and test pass
+# AUREL — Build 50 enemy-overhaul integration
 
 - **Working base:** User-supplied `AUREL_BETA_TEST_1_build43.html` (Build 43).
-- **Current output:** `index.html`, Build 49; standalone HTML with inline art, styles, and Web Audio synthesis.
+- **Current output:** `index.html`, Build 50; standalone HTML with inline art, styles, and Web Audio synthesis.
 - **Baseline:** Build 43 control/HUD appearance remains available at `?ui=classic`; preserve it.
 - **Perspective:** Landscape-first, side-scrolling action platformer aboard a hostile ship.
 - **Art direction:** Crisp procedural neo-retro pixel art; layered navy/cobalt instrument panels with cyan signal light, amber trim, stepped corners, and restrained glows.
@@ -15,10 +15,15 @@
 - **Build 47 refinements:** Restore a quiet light pool spilling through the open door into the next dark room. The room brightens together with a gentle, low-amplitude flicker instead of a vertical light front; the blackout remains clipped between the wall top and floor. Shooting direction drives Aurel’s facing and head/eye look, including vertical and diagonal aim, in both sprite models. FIRE and DASH presses gain restrained, coordinated tactile feedback.
 - **Build 48 refinements:** Gave the charged beam a centered dark core with bright side rails; reshaped Spark as a six-pellet shotgun blast; added Rainbow’s curving chain, forked Arc branches, black sprite rings around Void, gooier Acid globs/trails, and Plasma ray sprites. Weapon audio layers bass, midrange, and bright transients; Rainbow notes follow a short pentatonic set.
 - **Build 49 scope:** Tune weapon damage/range against Red Laser, align enemy durability to Red hit-count targets, and make the existing dev test room convenient for controlled comparisons. Build 47 gameplay/input behavior and `?ui=classic` remain intact.
+- **Build 50 scope:** Integrate the clean-sheet enemy roster designs and their readable pattern tells into the existing game. Preserve the 14 production actor slots, normal spawn pools, hitbox dimensions, HP, attacker caps, player hit cost, and per-hit damage rules. Pattern geometry/sequencing follows the design proposal and still needs live gameplay sign-off; do not retune population or damage values as part of that review.
+- **Roster mapping:** Robot → Rivet Hound; Black Slime → Morrow Slug; Flying Sentry → Kestrel Eye; Ceiling Slime → Choir Drip; Infected Robot → Grief Husk; Infected Sentry → Suture Kite; Big Slime → Broodwell; Warden → Lockjaw Bulwark; Hunter Slime → Fever Pouncer; Warden Prime → Cinder Regent; Alpha Hunter → Spine Sovereign; Foreman → Spindle Marshal; Tar Mother → Mother of Silt; Amalgam → Chiasm Engine. All retain their original species keys as behavior handles.
+- **Provisional candidate:** Null Cantor is a dev-only test actor and broken-ring pattern, not an approved production identity or normal encounter. It is excluded from generated floors and `BOSS_BY_DECK`.
+- **Build 50 patterns:** Rivet Hound uses a locked three-round burst; Kestrel Eye a locked three-bolt fan; Grief Husk a tar snap; Suture Kite paired crossing tar arcs; Broodwell a three-glob fan; Cinder Regent a surface-following shockwave; Spine Sovereign a two-stage leap; Mother of Silt a tar-rain safe column; Chiasm Engine a five-lance cross-lane tell; Null Cantor’s broken ring remains test-only. Existing damage values, attack caps, and spawn composition remain unchanged; pattern feel remains pending in-game review.
 - **Red benchmark:** `D(P) = round(9 + min(15, P) × 0.7)`: 10 damage at PWR 1 and 20 at live PWR 15 (damage/range cap at 15 even though stored PWR can reach 20). Tier 1 HP stays 120, giving the requested 12 / 6 Red hits.
 
-## Planned enemy/combat direction (not yet implemented)
+## Enemy readability criteria and deferred scope
 
+- **Build 50 status:** Clean-sheet bodies and attack tells are integrated for all 14 production slots. Pattern changes are code-path tested, but real-browser rendering, device feel, dodge fairness, and balance sign-off remain pending.
 - Treat combat as a **bullet-hell side-scroller**: use the large rooms as arenas for readable, space-filling projectile patterns with intentional dodge lanes. Make the attack pose/VFX communicate each pattern’s shape and direction; keep it fast without making it opaque or unavoidable.
 - Enemy redesign target: distinct calm, alert, attack-windup, strike, and recovery reads. Slimes remain continuously deformable in flight, with curved undersides; robots signal intent through weight, servo posture, and weapon alignment; infected, specials, and bosses push the alien/Lovecraftian identity.
 - **Damage-stakes fairness:** Current hits cost 1 HP and 1 PWR (PWR floors at 1) and grant 1.15 seconds of invulnerability. Keep that core rule for the first bullet-hell redesign, with a visible dodge route for each pattern and no extra hit/power penalty during invulnerability. If playtests show a punishing snowball, first tune pattern speed, overlap, telegraphs, or PWR recovery; do not remove the core penalty without review.
@@ -28,11 +33,11 @@
 
 | Tier | Category | Testable mobs | HP | Red hits at PWR 1 / 15 |
 |---|---|---|---:|---:|
-| 1 | Basic | Robot, Black Slime, Flying Sentry | 120 | 12 / 6 |
-| 2 | Moderate | Ceiling Slime, Infected Robot, Infected Sentry | 180 | 18 / 9 |
-| 3 | Hard | Big Slime, Warden, Hunter Slime | 240 | 24 / 12 |
-| 4 | Specials | Alpha Hunter (300), Warden Prime (360) | 300 / 360 | 30 / 15; 36 / 18 |
-| 5 | Bosses | Foreman (900), Tar Mother (1,000), Amalgam (1,200) | 900 / 1,000 / 1,200 | PWR 1: 90 / 100 / 120; PWR 15: 45 / 50 / 60 |
+| 1 | Basic | Rivet Hound, Morrow Slug, Kestrel Eye | 120 | 12 / 6 |
+| 2 | Moderate | Choir Drip, Grief Husk, Suture Kite | 180 | 18 / 9 |
+| 3 | Hard | Broodwell, Lockjaw Bulwark, Fever Pouncer | 240 | 24 / 12 |
+| 4 | Specials | Spine Sovereign (300), Cinder Regent (360) | 300 / 360 | 30 / 15; 36 / 18 |
+| 5 | Bosses | Spindle Marshal (900), Mother of Silt (1,000), Chiasm Engine (1,200) | 900 / 1,000 / 1,200 | PWR 1: 90 / 100 / 120; PWR 15: 45 / 50 / 60 |
 
 - Tier 4 is represented by elite versions of the existing Warden and Hunter behaviors; the normal Warden and Hunter remain in Tier 3. The Purple deck can promote one enemy to a Tier 4 Special. The first three tiers now have exactly three named mobs each.
 - Species use their established aggression bands: Basic `.20–.45`, Moderate `.40–.65`, Hard `.60–.80`, and Specials `.85–1.00`; bosses use their fixed `.85 / .95 / 1.00` levels. Basic and Moderate attacker caps remain two; Hard, Specials, and Bosses may field three. Coin drops are capped at three.
@@ -60,10 +65,10 @@
 
 - Start with `?boot=0&dev=1&power=1`; for the classic UI use `?ui=classic&boot=0&dev=1&power=1`.
 - Start a run and use the visible DEV HUD: **LOAD TEST ROOM**, choose **PWR 1** or **PWR 15**, select a gun, then spawn a target from its **T1–T5** group. Targets spawn close enough to check short-range guns; a numeric remaining/maximum HP readout is shown above each test target.
-- **NO OVERHEAT** and **UNLI LIFE** are optional. **CLEAR MOBS** also clears Acid puddles and projectiles between comparisons.
+- **PROVISIONAL · DEV ONLY** contains Null Cantor for pattern testing; it is not part of normal generation. **NO OVERHEAT** and **UNLI LIFE** are optional. **CLEAR MOBS** also clears Acid puddles and projectiles between comparisons.
 
 - **Verification status:**
-  - Static: first-party Build 49 script passes `node --check`; 128 HTML IDs are unique, CSS braces balance (681 blocks), all 68 literal SFX names resolve, and `git diff --check` passes.
-  - Functional code-path test: a JSDOM harness with Canvas/animation frames stubbed exercised `?ui=classic&boot=0&dev=1&power=1`, DEV HUD/test-room load, PWR 1/PWR 15 presets, all 14 species spawns/HP, numeric health, NO OVERHEAT, CLEAR MOBS, and PWR 1/15 weapon packages. It checked Red 10/20, Warden front/rear armor, Arc 2/3-target chains, Heat, Spark’s pellet cap, Acid direct and frame-stable puddle damage (including a three-puddle overlap), Plasma split damage without a repeat hit on its parent, Rainbow’s 520 px/s/.18 s ricochet path, and Void collapse damage.
-  - The local static preview returned HTTP 200 for `/`, `/index.html`, and `/?ui=classic`.
-  - These are static and simulated code-path checks, not real-browser rendering: visual/device feel and user balance sign-off remain pending.
+  - Static checks pass: all inline JavaScript parses; Build 50 script passes `node --check`; 128 HTML IDs are unique, CSS braces balance (681 blocks), all 69 literal SFX calls resolve, and `git diff --check` passes.
+  - JSDOM code-path checks pass with Canvas/animation frames stubbed: classic UI startup, DEV/test-room flow, all 15 DEV actors and art dispatches, existing player-weapon regressions, unchanged 14 production-slot dimensions/HP, Null Cantor exclusion across 40 generated floors, and the new stateful enemy telegraphs. Pattern checks cover Rivet/Kestrel shot angles and speeds, locked Tar Mother rain lanes after player movement, surface-following shockwaves, two-stage leap sequencing, and the preserved Amalgam five-lance count/spread/speed.
+  - Local preview on port 4181 returns HTTP 200 for `/`, `/index.html`, and `/?ui=classic&boot=0&dev=1&power=1`.
+  - These are static and simulated checks, not real-browser rendering. The live preview is available; in-game visual/device feel, dodge fairness, and user balance sign-off remain pending.
