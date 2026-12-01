@@ -279,6 +279,18 @@ function drawHUD() {
   if (G.streak > 1) {
     hTextC('x' + G.streak + ' STREAK', W / 2, 2, 1, 0xf2c14e);
   }
+  // shift clock: 7:00 AM opening to 11:00 PM closing
+  const clock = typeof clockText === 'function' ? clockText() : '';
+  if (clock) {
+    const cw = textWidth(clock, 1) + 10;
+    const cx0 = Math.round(W / 2 - cw / 2);
+    hRect(cx0, 11, cw, 10, 0x080b11, 0.94);
+    hRect(cx0, 11, cw, 1, G.dayT > 0.76 ? 0x3b4a72 : 0x6b5322, 1);
+    hTextC(clock, W / 2, 13, 1, G.dayT > 0.76 ? 0xb9c6e8 : 0xffe6b0);
+  }
+  // thin remainder bar under the top strip
+  hRect(0, 22, W, 1, 0x1a2130, 0.9);
+  hRect(0, 22, Math.round(W * (1 - G.dayT)), 1, G.dayT > 0.76 ? 0x6a7bb8 : 0xf2c14e, 0.9);
 
   // tray bottom-left
   panel(6, H - 30, TRAY_MAX * 23 + 6, 24, { alpha: 0.72 });
@@ -468,7 +480,7 @@ function drawOver() {
   hRect(0, 0, W, H, 0x05070c, 0.78);
   const pw = Math.min(200, W - 30), px = Math.round((W - pw) / 2);
   panel(px, 20, pw, 138, { fill: 0x141019, edge: 0x6a4a56, alpha: 0.96, light: true });
-  hTextC('SHIFT OVER', W / 2, 28, 2, 0xff9a8a);
+  hTextC(G.endReason === 'time' ? 'CLOSING TIME' : 'SHIFT OVER', W / 2, 28, 2, G.endReason === 'time' ? 0x9fe8ff : 0xff9a8a);
   hTextC('$' + G.score, W / 2, 46, 3, 0xffe6a8);
   hTextC('BEST $' + G.best, W / 2, 72, 1, 0xf2c14e);
   hTextC('SERVED ' + G.stats.served + '   PERFECT ' + G.stats.perfect, W / 2, 82, 1, 0x9aa6bd);

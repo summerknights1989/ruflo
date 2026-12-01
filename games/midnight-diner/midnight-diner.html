@@ -59,7 +59,7 @@
 // ---------------------------------------------------------------------------
 // MIDNIGHT DINER — core: build id, math, color, bitmap font, pixel helpers
 // ---------------------------------------------------------------------------
-const BUILD = '0.2.0';
+const BUILD = '0.3.0';
 const GAME_TITLE = 'MIDNIGHT DINER';
 
 // ---------------------------------------------------------------- math ----
@@ -648,7 +648,7 @@ const CUSTOMERS = [
 ];
 
 function makePerson(opts) {
-  const { shirt, pants, skin, hair, style = 0, mood = 0, bob = 0 } = opts;
+  const { shirt, pants, skin, hair, style = 0, mood = 0, bob = 0, pose = 0 } = opts;
   const t = newBuf(PERSON_W, PERSON_H);         // 32 x 64 px == 1.74 m tall
   const PX = (x, y, hex) => bPix(t, x, y, C(hex));
   const RC = (x, y, w, h, hex) => bRect(t, x, y, w, h, C(hex));
@@ -661,14 +661,17 @@ function makePerson(opts) {
   const shirtLo = shadeHex(shirt, 0.76);
   const pantsLo = shadeHex(pants, 0.78);
 
-  // --- legs (y 38..60) + shoes
-  for (let y = 38; y < 58 + yo; y++) {
-    for (let x = 12; x < 16; x++) PX(x, y, x < 14 ? pants : pantsLo);
-    for (let x = 16; x < 20; x++) PX(x, y, x < 18 ? pants : pantsLo);
-  }
-  RC(11, 58 + yo, 5, 4, 0x2b2420);
-  RC(16, 58 + yo, 5, 4, 0x231d1a);
-  PX(11, 58 + yo, 0x4a4038); PX(16, 58 + yo, 0x4a4038);
+  // --- legs (y 38..60) + shoes; walking poses lift one foot at a time
+  const liftL = pose === 1 ? 3 : 0;
+  const liftR = pose === 2 ? 3 : 0;
+  const yl = 58 + yo - liftL, yr = 58 + yo - liftR;
+  for (let y = 38; y < yl; y++) for (let x = 12; x < 16; x++) PX(x, y, x < 14 ? pants : pantsLo);
+  for (let y = 38; y < yr; y++) for (let x = 16; x < 20; x++) PX(x, y, x < 18 ? pants : pantsLo);
+  RC(11, yl - 3, 5, 3, shadeHex(pants, 0.92));
+  RC(16, yr - 3, 5, 3, shadeHex(pants, 0.82));
+  RC(11, yl, 5, 4, 0x2b2420);
+  RC(16, yr, 5, 4, 0x231d1a);
+  PX(11, yl, 0x4a4038); PX(16, yr, 0x4a4038);
 
   // --- torso (y 16..39)
   for (let y = 16; y < 39; y++) {
@@ -690,8 +693,9 @@ function makePerson(opts) {
     RC(8, y, 2, 1, y < 26 ? shirt : skin);
     RC(23, y, 2, 1, y < 26 ? shirtLo : skinLo);
   }
-  RC(8, 35, 2, 3, skin);
-  RC(23, 35, 2, 3, skinLo);
+  const armL = pose === 2 ? 3 : 0, armR = pose === 1 ? 3 : 0;
+  RC(8, 35 - armL, 2, 3, skin);
+  RC(23, 35 - armR, 2, 3, skinLo);
 
   // --- neck + head (y 6..15)
   RC(15, 13, 3, 4, skinLo);
@@ -739,6 +743,7 @@ function makePerson(opts) {
 // Pre-render the cast: neutral idle (2 bob frames), happy, angry.
 const PERSON_FRAMES = CUSTOMERS.map((c) => ({
   idle: [makePerson({ ...c, mood: 0, bob: 0 }), makePerson({ ...c, mood: 0, bob: 1 })],
+  walk: [makePerson({ ...c, mood: 0, bob: 0, pose: 1 }), makePerson({ ...c, mood: 0, bob: 1, pose: 2 })],
   happy: makePerson({ ...c, mood: 1, bob: 1 }),
   angry: makePerson({ ...c, mood: 2, bob: 0 }),
 }));
@@ -793,7 +798,7 @@ let CUX = 0, CUY = 1, CUZ = 0;
 let CFX = 0, CFY = 0, CFZ = 1;
 
 // fog as int channels
-const FOG_R = FOG_HEX & 255, FOG_G = (FOG_HEX >> 8) & 255, FOG_B = (FOG_HEX >> 16) & 255;
+let FOG_R = FOG_HEX & 255, FOG_G = (FOG_HEX >> 8) & 255, FOG_B = (FOG_HEX >> 16) & 255;
 const FOG_NEAR = 6.5, FOG_FAR = 24;
 
 function renResize(W, H, S) {
@@ -846,7 +851,29 @@ function quadOf(p, uv, opts) {
     sg: opts.sg === undefined ? 256 : opts.sg,
     sb: opts.sb === undefined ? 256 : opts.sb,
     e: opts.e ? 1 : 0,
+    br: opts.sr === undefined ? 256 : opts.sr,   // baked shade, before time-of-day
+    bg: opts.sg === undefined ? 256 : opts.sg,
+    bb: opts.sb === undefined ? 256 : opts.sb,
   };
+}
+
+// Cheap global lighting: every non-emissive quad keeps its baked shade and a
+// per-channel multiplier re-applies it. Only runs when the daylight shifts.
+let _ambKey = '';
+function setAmbient(kr, kg, kb) {
+  const key = kr.toFixed(3) + kg.toFixed(3) + kb.toFixed(3);
+  if (key === _ambKey) return;
+  _ambKey = key;
+  for (let i = 0; i < REN.geo.length; i++) {
+    const q = REN.geo[i];
+    if (q.e) continue;
+    q.sr = Math.min(300, Math.round(q.br * kr));
+    q.sg = Math.min(300, Math.round(q.bg * kg));
+    q.sb = Math.min(300, Math.round(q.bb * kb));
+  }
+}
+function setFog(hex) {
+  FOG_R = hex & 255; FOG_G = (hex >> 8) & 255; FOG_B = (hex >> 16) & 255;
 }
 
 // material description helpers ------------------------------------------------
@@ -1356,6 +1383,13 @@ const MAT = {
   glowPink: matFlat(0xff8fbb, { e: true }),
 };
 
+// Wallpaper/vinyl/tile UVs in world metres so the pattern continues across every
+// quad on a wall, and matches the phase buildBox() uses for the walls behind
+// them: u runs along the wall, v runs up the wall.
+function wallUV(a0, a1, y0, y1) {
+  return [a0, y0, a1, y0, a1, y1, a0, y1];
+}
+
 function boxAt(cx, cz, w, h, d, mats, y0 = 0) {
   buildBox(cx - w / 2, y0, cz - d / 2, cx + w / 2, y0 + h, cz + d / 2, mats);
 }
@@ -1388,7 +1422,11 @@ function pendantLamp(x, z, y = 2.55) {
   addSprite(x, y - 0.5, z, 2.6, 2.6, TEX.glow, { add: true, tint: 0xffa860, flat: true, alpha: 0.18 });
 }
 
+const SKY = [];          // window/sky panes recoloured by the time of day
+
 function buildWorld() {
+  SKY.length = 0;
+  G._dayQ = -1;                  // force the daylight pass to repaint the new quads
   REN.geo.length = 0;
   REN.dyn.length = 0;
   REN.sprites.length = 0;
@@ -1410,7 +1448,7 @@ function buildWorld() {
 
   // ----------------------------------------------------------------- shell --
   floorGrid(ROOM.x0, ROOM.z0, ROOM.x1, -4.6, MAT.floorK, 2);
-  floorGrid(ROOM.x0, -4.6, ROOM.x1, ROOM.z1, MAT.floor, 2);
+  floorGrid(ROOM.x0, -4.6, ROOM.x1, ROOM.z1, MAT.floor, 1.6);  // finer tiles: rounder light pools
   ceilGrid(ROOM.x0, ROOM.z0, ROOM.x1, ROOM.z1, MAT.ceil, 2);
 
   // back wall (kitchen) - tiled
@@ -1422,17 +1460,17 @@ function buildWorld() {
 
   // dining side of the left wall gets wallpaper above a vinyl wainscot
   buildQuad([[ROOM.x0 + 0.01, 1.15, -4.6], [ROOM.x0 + 0.01, 1.15, ROOM.z1], [ROOM.x0 + 0.01, 1.75, ROOM.z1], [ROOM.x0 + 0.01, 1.75, -4.6]],
-    MAT.wall, { n: [1, 0, 0], uv: [0, 1, 9, 1, 9, 0, 0, 0] });
+    MAT.wall, { n: [1, 0, 0], uv: wallUV(-4.6, ROOM.z1, 1.15, 1.75) });
   buildQuad([[ROOM.x0 + 0.012, 1.75, -4.6], [ROOM.x0 + 0.012, 1.75, ROOM.z1], [ROOM.x0 + 0.012, 2.55, ROOM.z1], [ROOM.x0 + 0.012, 2.55, -4.6]],
-    MAT.wall, { n: [1, 0, 0], uv: [0, 1, 9, 1, 9, 0, 0, 0] });
+    MAT.wall, { n: [1, 0, 0], uv: wallUV(-4.6, ROOM.z1, 1.75, 2.55) });
   buildQuad([[ROOM.x0 + 0.014, 0.0, -4.6], [ROOM.x0 + 0.014, 0.0, ROOM.z1], [ROOM.x0 + 0.014, 1.15, ROOM.z1], [ROOM.x0 + 0.014, 1.15, -4.6]],
-    MAT.vinyl, { n: [1, 0, 0], uv: [0, 1, 11, 1, 11, 0, 0, 0] });
+    MAT.vinyl, { n: [1, 0, 0], uv: wallUV(-4.6, ROOM.z1, 0, 1.15) });
   buildBox(ROOM.x0 + 0.02, 1.12, -4.6, ROOM.x0 + 0.1, 1.2, ROOM.z1, { all: MAT.chrome });
   buildBox(ROOM.x0 + 0.02, 0.0, -4.6, ROOM.x0 + 0.1, 0.18, ROOM.z1, { all: MAT.woodDark });
 
   // right wall: wallpaper + a row of framed pictures
   buildQuad([[ROOM.x1 - 0.01, 0, -4.6], [ROOM.x1 - 0.01, 0, ROOM.z1], [ROOM.x1 - 0.01, 2.6, ROOM.z1], [ROOM.x1 - 0.01, 2.6, -4.6]],
-    MAT.wall, { n: [-1, 0, 0], uv: [0, 2.6, 9, 2.6, 9, 0, 0, 0] });
+    MAT.wall, { n: [-1, 0, 0], uv: wallUV(-4.6, ROOM.z1, 0, 2.6) });
   for (let i = 0; i < 3; i++) {
     const z = -2.2 + i * 2.3;
     buildBox(ROOM.x1 - 0.12, 1.55, z, ROOM.x1 - 0.02, 2.2, z + 1.0, { all: MAT.woodDark, left: MAT.wood });
@@ -1655,8 +1693,9 @@ function buildWorld() {
     matFlat(0xf2e6c8), { n: [0, 0, 1], uv: [0, 1, 1, 1, 1, 0, 0, 0] });
   buildBox(-0.012, 2.93, ROOM.z0 + 0.06, 0.012, 3.04, ROOM.z0 + 0.07, { all: MAT.ink });
   buildBox(-0.012, 3.0, ROOM.z0 + 0.06, 0.09, 3.02, ROOM.z0 + 0.07, { all: MAT.ink });
-}
 
+  collectSky();
+}
 function buildTable(tx, tz) {
   boxAt(tx, tz, 1.15, 0.07, 1.15, { all: MAT.white, top: matFlat(0xf7efdc) }, 0.74);
   buildBox(tx - 0.31, 0.7, tz - 0.31, tx + 0.31, 0.74, tz + 0.31, { all: MAT.chrome });
@@ -1803,8 +1842,17 @@ function buildStationFountain() {
 }
 
 // ------------------------------------------------- simple box scene props --
+function collectSky() {
+  SKY.length = 0;
+  for (const q of REN.geo) {
+    if (q.t === TEX.night) { q.skyGlass = 0; SKY.push(q); }
+    else if (q.e && q.cz > 6 && q.cy > 0.8) { q.skyGlass = 1; SKY.push(q); }   // glass streaks on the front windows
+  }
+}
+
 function makeStaticScene() {
   buildWorld();
+  collectSky();
 }
 
 if (typeof globalThis !== 'undefined') globalThis.__MD_SCENE = { buildWorld, STATIONS, SLOTS, ROOM, COUNTER };
@@ -1824,6 +1872,7 @@ const ITEM_KEYS = ['burger', 'fries', 'drink'];
 
 // dev tuning knobs (also settable from the URL)
 const KNOBS = {
+  shiftLen: 600,                // seconds in a shift (?shift= for quick tests)
   speed: 2.35,        // walk speed m/s
   patience: 1.0,      // global patience multiplier
   spawn: 1.0,         // spawn interval multiplier
@@ -1845,6 +1894,9 @@ const G = {
   shake: 0,
   spawnT: 2.2,
   levelPop: 0,
+  shiftT: 0, shiftLen: 600, dayT: 0,          // 10-minute shift, 7am -> 11pm
+  endReason: 'hearts',
+  _dayQ: -1,
   lastResult: null,     // {text, color, t}
   stats: { perfect: 0, good: 0, ruined: 0, served: 0, angry: 0 },
   settings: { music: 0.6, sfx: 0.85, sharp: 0 },   // sharp: 0 = auto, 1 or 2 = forced
@@ -1874,8 +1926,60 @@ function resetShift() {
   G.tray = []; G.customers = []; G.action = null; G.focus = null;
   G.particles = []; G.floaters = []; G.shake = 0;
   G.spawnT = 1.2; G.levelPop = 0; G.lastResult = null;
+  G.shiftT = 0; G.dayT = 0; G.endReason = 'hearts';
+  G.shiftLen = Math.max(60, KNOBS.shiftLen || 600);
   G.stats = { perfect: 0, good: 0, ruined: 0, served: 0, angry: 0 };
   P.x = 0; P.z = -6.05; P.yaw = 0; P.pitch = 0; P.vx = 0; P.vz = 0;
+  P.yawS = 0; P.pitchS = 0;
+}
+
+// --------------------------------------------------------- time of day -----
+// The shift runs 7am -> 11pm: the sky outside the windows and the room's
+// ambient colour slide from morning gold through noon to dusk and night.
+const DAY_KEYS = [
+  { t: 0.00, sky: 0xffc487, amb: [1.08, 1.00, 0.92], bright: 1.42 },   // 7am
+  { t: 0.28, sky: 0xdff0ff, amb: [1.10, 1.10, 1.10], bright: 1.58 },   // midday
+  { t: 0.55, sky: 0xffdca4, amb: [1.10, 1.03, 0.94], bright: 1.40 },   // afternoon
+  { t: 0.76, sky: 0xff8a5c, amb: [1.02, 0.92, 0.86], bright: 1.10 },   // dusk
+  { t: 1.00, sky: 0x2e3560, amb: [0.74, 0.80, 0.98], bright: 0.86 },   // night
+];
+function applyDaylight(t01) {
+  t01 = clamp(t01, 0, 1);
+  let i = 0;
+  while (i < DAY_KEYS.length - 2 && t01 > DAY_KEYS[i + 1].t) i++;
+  const a = DAY_KEYS[i], b = DAY_KEYS[i + 1];
+  const f = clamp((t01 - a.t) / ((b.t - a.t) || 1), 0, 1);
+  const q = Math.round(t01 * 200);
+  if (q === G._dayQ) return;              // repaint only when the light ticks
+  G._dayQ = q;
+  const sky = mixHex(a.sky, b.sky, f);       // 0xRRGGBB
+  const packed = C(sky);
+  const bright = a.bright + (b.bright - a.bright) * f;
+  // textured quads are shaded by their channel multipliers, so the sky tint has
+  // to be per channel: the window art keeps its lit city but takes the sky hue.
+  const cr = ((sky >> 16) & 255) / 255, cg = ((sky >> 8) & 255) / 255, cb = (sky & 255) / 255;
+  for (const qd of SKY) {
+    const g2 = qd.skyGlass ? 1.35 : 1;
+    const k = 256 * bright * g2;
+    qd.sr = Math.min(720, Math.round(k * (0.42 + 1.05 * cr)));
+    qd.sg = Math.min(720, Math.round(k * (0.42 + 1.05 * cg)));
+    qd.sb = Math.min(720, Math.round(k * (0.42 + 1.05 * cb)));
+    if (qd.skyGlass) qd.c = C(mixHex(sky, 0xffffff, 0.6));
+  }
+  const ar = a.amb[0] + (b.amb[0] - a.amb[0]) * f;
+  const ag = a.amb[1] + (b.amb[1] - a.amb[1]) * f;
+  const ab = a.amb[2] + (b.amb[2] - a.amb[2]) * f;
+  setAmbient(ar, ag, ab);
+  setFog(C(mixHex(sky, 0x05070a, 0.88)));
+}
+
+function clockText() {
+  const mins = 7 * 60 + G.dayT * 16 * 60;
+  const h24 = Math.floor(mins / 60) % 24;
+  const m = Math.floor((mins % 60) / 10) * 10;
+  const ampm = h24 < 12 ? 'AM' : 'PM';
+  const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+  return h12 + ':' + (m < 10 ? '0' : '') + m + ' ' + ampm;
 }
 
 function startGame() {
@@ -1884,6 +1988,8 @@ function startGame() {
   if (typeof SFX !== 'undefined') SFX.stopAction();
   G.mode = 'play';
   SFX.gameStart();
+  P.yawS = P.yaw; P.pitchS = P.pitch;
+  applyDaylight(0);
   announce('SHIFT START', 0xffe6b0);
 }
 
@@ -2036,7 +2142,9 @@ function serveCustomer(c) {
   return true;
 }
 
-function endShift() {
+function endShift(reason) {
+  if (G.mode === 'over') return;
+  G.endReason = reason || 'hearts';
   G.mode = 'over';
   G.action = null;
   if (typeof SFX !== 'undefined') SFX.stopAction();
@@ -2108,6 +2216,7 @@ function updatePlayer(dt) {
   if (IN.lookX || IN.lookY) {
     P.yaw += IN.lookX;                       // drag right -> turn right
     P.pitch = clamp(P.pitch - IN.lookY, -0.62, 0.55);   // drag down -> look down
+    P.lookT = 0.25;                          // keeps the glide alive briefly after a flick
     IN.lookX = 0; IN.lookY = 0;
   }
   const K = IN.keys;
@@ -2115,9 +2224,14 @@ function updatePlayer(dt) {
   const turn = (K['arrowright'] ? 1 : 0) - (K['arrowleft'] ? 1 : 0);
   const tilt = (K['arrowup'] ? 1 : 0) - (K['arrowdown'] ? 1 : 0);
   if (turn || tilt) {
-    P.yaw += turn * 1.9 * dt;
-    P.pitch = clamp(P.pitch + tilt * 1.2 * dt, -0.62, 0.55);
+    P.turnV = damp(P.turnV || 0, turn * 3.2, 18, dt);      // eased up to speed
+    P.tiltV = damp(P.tiltV || 0, tilt * 2.1, 18, dt);
+  } else {
+    P.turnV = damp(P.turnV || 0, 0, 16, dt);
+    P.tiltV = damp(P.tiltV || 0, 0, 16, dt);
   }
+  P.yaw += P.turnV * dt;
+  P.pitch = clamp(P.pitch + P.tiltV * dt, -0.62, 0.55);
   let fwd = (K['w'] ? 1 : 0) - (K['s'] ? 1 : 0);
   let str = (K['d'] ? 1 : 0) - (K['a'] ? 1 : 0);
   fwd += IN.mz; str += IN.mx;
@@ -2141,10 +2255,15 @@ function updatePlayer(dt) {
   REN.cam.x = P.x;
   REN.cam.z = P.z;
   REN.cam.y = 1.62 + bob + (G.shake > 0 ? Math.sin(G.t * 90) * 0.02 * G.shake : 0);
-  REN.cam.yaw = P.yaw + (G.shake > 0 ? Math.sin(G.t * 70) * 0.012 * G.shake : 0);
+  // the camera chases the aim so pointer flicks and key taps both glide
+  const lk = 1 - Math.exp(-dt * (P.lookT > 0 ? 30 : 24));
+  if (P.lookT > 0) P.lookT -= dt;
+  P.yawS = (P.yawS || 0) + (P.yaw - (P.yawS || 0)) * lk;
+  P.pitchS = (P.pitchS || 0) + (P.pitch - (P.pitchS || 0)) * lk;
+  REN.cam.yaw = P.yawS + (G.shake > 0 ? Math.sin(G.t * 70) * 0.012 * G.shake : 0);
   // lean in over the machine while cooking so the workspace is in frame
   P.lean = damp(P.lean || 0, G.action ? -0.17 : 0, 7, dt);
-  REN.cam.pitch = P.pitch + P.lean;
+  REN.cam.pitch = P.pitchS + P.lean;
   if (G.shake > 0) G.shake = Math.max(0, G.shake - dt * 2.2);
 }
 
@@ -2232,14 +2351,17 @@ function updateFx(dt) {
 function buildSprites() {
   REN.sprites.length = REN.staticSprites;
   for (const c of G.customers) {
-    const bobFrame = c.state === 'wait' ? (Math.floor(c.animT * 1.6) % 2) : 0;
+    const F = PERSON_FRAMES[c.variant];
+    const walking = c.state === 'walk' || c.state === 'leave';
     let tex;
-    if (c.state === 'happy') tex = PERSON_FRAMES[c.variant].happy;
-    else if (c.state === 'angry') tex = PERSON_FRAMES[c.variant].angry;
-    else tex = PERSON_FRAMES[c.variant].idle[bobFrame];
+    if (c.state === 'happy') tex = F.happy;
+    else if (c.state === 'angry') tex = F.angry;
+    else if (walking) tex = F.walk[Math.floor(c.animT * 8) % 2];   // two-step cycle
+    else tex = F.idle[Math.floor(c.animT * 1.6) % 2];
     const h = 1.74;
     const w = h * (PERSON_W / PERSON_H);
-    addSprite(c.x, 0, c.z, w, h, tex);
+    const hop = walking ? Math.abs(Math.sin(c.animT * 8 * Math.PI)) * 0.05 : 0;
+    addSprite(c.x, hop, c.z, w, h, tex);
     // order bubble
     const dcam = Math.hypot(c.x - REN.cam.x, c.z - REN.cam.z);
     if (dcam > 2.1 && (c.state === 'wait' || c.state === 'happy' || c.state === 'angry')) {
@@ -2310,6 +2432,7 @@ function updateGame(dt) {
     P.pitch = 0.02 + Math.sin(G.t * 0.19) * 0.02;
     REN.cam.x = P.x; REN.cam.z = P.z;
     REN.cam.y = 1.62 + Math.sin(G.t * 0.7) * 0.01;
+    P.yawS = P.yaw; P.pitchS = P.pitch;
     REN.cam.yaw = P.yaw; REN.cam.pitch = P.pitch;
     updateFx(dt);
     buildSprites();
@@ -2323,6 +2446,12 @@ function updateGame(dt) {
 
   updatePlayer(dt);
   G.focus = pickFocus();
+
+  // the shift clock: 10 minutes from opening to closing
+  G.shiftT += dt;
+  G.dayT = clamp(G.shiftT / G.shiftLen, 0, 1);
+  applyDaylight(G.dayT);
+  if (G.shiftT >= G.shiftLen) { endShift('time'); return; }
 
   // interaction
   if (G.action) {
@@ -2670,6 +2799,18 @@ function drawHUD() {
   if (G.streak > 1) {
     hTextC('x' + G.streak + ' STREAK', W / 2, 2, 1, 0xf2c14e);
   }
+  // shift clock: 7:00 AM opening to 11:00 PM closing
+  const clock = typeof clockText === 'function' ? clockText() : '';
+  if (clock) {
+    const cw = textWidth(clock, 1) + 10;
+    const cx0 = Math.round(W / 2 - cw / 2);
+    hRect(cx0, 11, cw, 10, 0x080b11, 0.94);
+    hRect(cx0, 11, cw, 1, G.dayT > 0.76 ? 0x3b4a72 : 0x6b5322, 1);
+    hTextC(clock, W / 2, 13, 1, G.dayT > 0.76 ? 0xb9c6e8 : 0xffe6b0);
+  }
+  // thin remainder bar under the top strip
+  hRect(0, 22, W, 1, 0x1a2130, 0.9);
+  hRect(0, 22, Math.round(W * (1 - G.dayT)), 1, G.dayT > 0.76 ? 0x6a7bb8 : 0xf2c14e, 0.9);
 
   // tray bottom-left
   panel(6, H - 30, TRAY_MAX * 23 + 6, 24, { alpha: 0.72 });
@@ -2859,7 +3000,7 @@ function drawOver() {
   hRect(0, 0, W, H, 0x05070c, 0.78);
   const pw = Math.min(200, W - 30), px = Math.round((W - pw) / 2);
   panel(px, 20, pw, 138, { fill: 0x141019, edge: 0x6a4a56, alpha: 0.96, light: true });
-  hTextC('SHIFT OVER', W / 2, 28, 2, 0xff9a8a);
+  hTextC(G.endReason === 'time' ? 'CLOSING TIME' : 'SHIFT OVER', W / 2, 28, 2, G.endReason === 'time' ? 0x9fe8ff : 0xff9a8a);
   hTextC('$' + G.score, W / 2, 46, 3, 0xffe6a8);
   hTextC('BEST $' + G.best, W / 2, 72, 1, 0xf2c14e);
   hTextC('SERVED ' + G.stats.served + '   PERFECT ' + G.stats.perfect, W / 2, 82, 1, 0x9aa6bd);
@@ -3091,7 +3232,7 @@ function onPointerMove(e) {
   if (UI.lookDrag.active && UI.lookDrag.id === e.pointerId) {
     const dx = e.clientX - UI.lookDrag.x, dy = e.clientY - UI.lookDrag.y;
     UI.lookDrag.x = e.clientX; UI.lookDrag.y = e.clientY;
-    const sens = TOUCH ? 0.0055 : 0.0032;   // radians per screen pixel
+    const sens = TOUCH ? 0.0088 : 0.0054;   // radians per screen pixel
     IN.lookX += dx * sens;
     IN.lookY += dy * sens;
   }
@@ -3136,6 +3277,7 @@ function parseKnobs() {
   num('spawn', KNOBS, 'spawn');
   num('zone', KNOBS, 'zone');
   num('level', KNOBS, 'startLevel');
+  num('shift', KNOBS, 'shiftLen');
   num('sharp', G.settings, 'sharp');
   if (q.has('mute')) G.muted = true;
 }
@@ -3217,13 +3359,15 @@ let BOOT_WATCH = 0;
 function init() {
   setupCanvas();
   buildWorld();
+  collectSky();
+  applyDaylight(G.dayT);
   REN.staticSprites = REN.sprites.length;
   G.best = loadBest();
   loadSettings();
   parseKnobs();
   G.mode = 'title';
   initTitleGuests();
-  P.x = 0; P.z = -6.05; P.yaw = 0; P.pitch = 0.02;
+  P.x = 0; P.z = -6.05; P.yaw = 0; P.pitch = 0.02; P.yawS = 0; P.pitchS = 0.02;
   startLoop();
   if (typeof setTimeout === 'function') {
     BOOT_WATCH = setTimeout(() => {
@@ -3261,7 +3405,9 @@ if (!HEADLESS) {
 // --------------------------------------------------------------- test api --
 const API = {
   REN, APP, G, P, IN, KNOBS, UI, TEX, PAL, ICON, STATIONS, SLOTS, ROOM, COUNTER,
+  PERSON_FRAMES, SKY, LIGHTS,
   layout, renderFrame, startLoop, buildWorld, startGame, resetShift,
+  applyDaylight, clockText, collectSky,
   setTouch: (v) => { TOUCH = !!v; },
   setSharp: (v) => { G.settings.sharp = v | 0; layout(); },
   requestFull, toggleFull, applyOrientationGate,

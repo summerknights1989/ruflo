@@ -28,7 +28,7 @@ let CUX = 0, CUY = 1, CUZ = 0;
 let CFX = 0, CFY = 0, CFZ = 1;
 
 // fog as int channels
-const FOG_R = FOG_HEX & 255, FOG_G = (FOG_HEX >> 8) & 255, FOG_B = (FOG_HEX >> 16) & 255;
+let FOG_R = FOG_HEX & 255, FOG_G = (FOG_HEX >> 8) & 255, FOG_B = (FOG_HEX >> 16) & 255;
 const FOG_NEAR = 6.5, FOG_FAR = 24;
 
 function renResize(W, H, S) {
@@ -81,7 +81,29 @@ function quadOf(p, uv, opts) {
     sg: opts.sg === undefined ? 256 : opts.sg,
     sb: opts.sb === undefined ? 256 : opts.sb,
     e: opts.e ? 1 : 0,
+    br: opts.sr === undefined ? 256 : opts.sr,   // baked shade, before time-of-day
+    bg: opts.sg === undefined ? 256 : opts.sg,
+    bb: opts.sb === undefined ? 256 : opts.sb,
   };
+}
+
+// Cheap global lighting: every non-emissive quad keeps its baked shade and a
+// per-channel multiplier re-applies it. Only runs when the daylight shifts.
+let _ambKey = '';
+function setAmbient(kr, kg, kb) {
+  const key = kr.toFixed(3) + kg.toFixed(3) + kb.toFixed(3);
+  if (key === _ambKey) return;
+  _ambKey = key;
+  for (let i = 0; i < REN.geo.length; i++) {
+    const q = REN.geo[i];
+    if (q.e) continue;
+    q.sr = Math.min(300, Math.round(q.br * kr));
+    q.sg = Math.min(300, Math.round(q.bg * kg));
+    q.sb = Math.min(300, Math.round(q.bb * kb));
+  }
+}
+function setFog(hex) {
+  FOG_R = hex & 255; FOG_G = (hex >> 8) & 255; FOG_B = (hex >> 16) & 255;
 }
 
 // material description helpers ------------------------------------------------

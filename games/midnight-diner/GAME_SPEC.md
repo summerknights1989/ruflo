@@ -2,7 +2,7 @@
 
 Guide: **HTML EII V16.4** (neo-retro production guide) — the preview URL is for play only,
 the artifact ships as a commit-pinned GitHub raw link with the file page as fallback
-Build: `0.2.0` (single `BUILD` constant in `src/10_core.js`; shown on the title screen)
+Build: `0.3.0` (single `BUILD` constant in `src/10_core.js`; shown on the title screen)
 Stage: **3/5 — Procedural Assets & Game Feel** (playable slice, art pass in progress)
 Working base: `games/midnight-diner/index.html` (generated from `src/` by `tools/build.mjs`)
 Status: playable prototype — one shift, endless guests, three stations, scoring, pause, game over.
@@ -25,6 +25,8 @@ Status: playable prototype — one shift, endless guests, three stations, scorin
 ## Controls
 - Walk: `W A S D` / left-half drag (touch)
 - Look: mouse or right-half drag, drag right turns right, drag up looks up; arrow keys turn and tilt
+- Panning: input moves the aim, the camera eases onto it (about 40 ms of trail), so flicks and
+  key taps both glide instead of snapping
 - Cook & serve: hold `Space` or `E` / HOLD button (bottom-right, touch layouts)
 - Pause: `Esc` or `P`; `M` mutes; `Enter` confirms menus
 - Portrait is blocked with a rotate gate (the game is landscape-only); START, RETRY, `Enter` and

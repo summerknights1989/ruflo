@@ -23,6 +23,10 @@ node tools/serve.mjs 8099     # no-cache, serves the game on every path
 | Fullscreen | START / pause menu | START / rotate gate |
 | Mute | `M` | SOUND ON/OFF button |
 
+A shift runs ten minutes, 7:00 AM to 11:00 PM: the sky outside slides from morning through noon
+and dusk to night, and the room's light cools with it. Closing time ends the shift on its own.
+Guests walk in from the door with a two-step cycle (legs, swinging arms, a hop between steps).
+
 The game is landscape-only: in portrait it shows a rotate gate instead of a squeezed view. START
 asks for fullscreen (the browser only allows that from a tap), and the pause menu can toggle it.
 `PIXELS AUTO` supersamples to 2x when the display is large enough and drops back to 1x on its own

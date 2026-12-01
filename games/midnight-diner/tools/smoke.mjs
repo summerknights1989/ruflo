@@ -275,6 +275,53 @@ console.log('\nMIDNIGHT DINER — smoke tests\n');
   }
 }
 
+// ------------------------------------------------- wallpaper alignment ----
+{
+  const { MD } = boot();
+  const TEX = MD.TEX, REN = MD.REN;
+  const seen = new Map();
+  let mismatched = 0;
+  for (const q of REN.geo) {
+    if (!q.t) continue;
+    const nm = q.t === TEX.wall ? 'wall' : q.t === TEX.vinyl ? 'vinyl' : q.t === TEX.floor ? 'floor' : q.t === TEX.tile ? 'tile' : null;
+    if (!nm) continue;
+    for (let i = 0; i < 4; i++) {
+      const key = nm + q.nx + q.ny + q.nz + ':' +
+        q.p[i * 3].toFixed(2) + ',' + q.p[i * 3 + 1].toFixed(2) + ',' + q.p[i * 3 + 2].toFixed(2);
+      const uv = q.uv[i * 2].toFixed(1) + ',' + q.uv[i * 2 + 1].toFixed(1);
+      if (!seen.has(key)) seen.set(key, uv);
+      else if (seen.get(key) !== uv) mismatched++;
+    }
+  }
+  ok('wallpaper/tile seams line up', mismatched === 0, `${mismatched} mismatched corners of ${seen.size}`);
+}
+
+// ----------------------------------------------------------- walk cycles ----
+{
+  const { MD } = boot();
+  const F = MD.PERSON_FRAMES[0];
+  const diff = (a, b) => {
+    let n = 0;
+    for (let i = 0; i < a.d.length; i++) if (a.d[i] !== b.d[i]) n++;
+    return n;
+  };
+  ok('walking frames differ from standing', diff(F.walk[0], F.idle[0]) > 40, `${diff(F.walk[0], F.idle[0])} px`);
+  ok('the two walk steps differ', diff(F.walk[0], F.walk[1]) > 40, `${diff(F.walk[0], F.walk[1])} px`);
+}
+
+// ------------------------------------------------- shift clock + daylight ----
+{
+  const { MD, G } = boot();
+  G.shiftLen = 600;
+  G.shiftT = 0; G.dayT = 0; MD.applyDaylight(0);
+  const morning = MD.SKY.length ? MD.SKY[0].sr + MD.SKY[0].sg * 2 + MD.SKY[0].sb * 3 : 0;
+  MD.applyDaylight(1);
+  const night = MD.SKY.length ? MD.SKY[0].sr + MD.SKY[0].sg * 2 + MD.SKY[0].sb * 3 : 0;
+  ok('the sky changes from morning to night', MD.SKY.length > 0 && morning !== night, `${morning} -> ${night}`);
+  ok('the shift is ten minutes by default', MD.KNOBS.shiftLen === 600, String(MD.KNOBS.shiftLen));
+  G.shiftT = 0; G.dayT = 0; MD.applyDaylight(0);
+}
+
 // ------------------------------------------------------- look direction ----
 {
   const { MD, P, IN } = boot();
@@ -299,6 +346,15 @@ console.log('\nMIDNIGHT DINER — smoke tests\n');
   step(MD, 0.3);
   IN.keys['arrowleft'] = false;
   ok('left arrow turns left', P.yaw < -0.2, `yaw ${P.yaw.toFixed(3)}`);
+
+  // eased panning: the camera trails the aim, then settles onto it
+  const { REN } = MD;
+  P.yaw = 0; P.yawS = 0; IN.lookX = 0.6;
+  MD.update(1 / 60);
+  const lag = Math.abs(REN.cam.yaw - P.yaw);
+  step(MD, 0.4);
+  const settle = Math.abs(REN.cam.yaw - P.yaw);
+  ok('the camera eases into a pan', lag > 0.02 && settle < 0.01, `lag ${lag.toFixed(3)} -> ${settle.toFixed(4)}`);
 }
 
 // --------------------------------------------------- landscape / delivery ----

@@ -12,6 +12,7 @@ const ITEM_KEYS = ['burger', 'fries', 'drink'];
 
 // dev tuning knobs (also settable from the URL)
 const KNOBS = {
+  shiftLen: 600,                // seconds in a shift (?shift= for quick tests)
   speed: 2.35,        // walk speed m/s
   patience: 1.0,      // global patience multiplier
   spawn: 1.0,         // spawn interval multiplier
@@ -33,6 +34,9 @@ const G = {
   shake: 0,
   spawnT: 2.2,
   levelPop: 0,
+  shiftT: 0, shiftLen: 600, dayT: 0,          // 10-minute shift, 7am -> 11pm
+  endReason: 'hearts',
+  _dayQ: -1,
   lastResult: null,     // {text, color, t}
   stats: { perfect: 0, good: 0, ruined: 0, served: 0, angry: 0 },
   settings: { music: 0.6, sfx: 0.85, sharp: 0 },   // sharp: 0 = auto, 1 or 2 = forced
@@ -62,8 +66,60 @@ function resetShift() {
   G.tray = []; G.customers = []; G.action = null; G.focus = null;
   G.particles = []; G.floaters = []; G.shake = 0;
   G.spawnT = 1.2; G.levelPop = 0; G.lastResult = null;
+  G.shiftT = 0; G.dayT = 0; G.endReason = 'hearts';
+  G.shiftLen = Math.max(60, KNOBS.shiftLen || 600);
   G.stats = { perfect: 0, good: 0, ruined: 0, served: 0, angry: 0 };
   P.x = 0; P.z = -6.05; P.yaw = 0; P.pitch = 0; P.vx = 0; P.vz = 0;
+  P.yawS = 0; P.pitchS = 0;
+}
+
+// --------------------------------------------------------- time of day -----
+// The shift runs 7am -> 11pm: the sky outside the windows and the room's
+// ambient colour slide from morning gold through noon to dusk and night.
+const DAY_KEYS = [
+  { t: 0.00, sky: 0xffc487, amb: [1.08, 1.00, 0.92], bright: 1.42 },   // 7am
+  { t: 0.28, sky: 0xdff0ff, amb: [1.10, 1.10, 1.10], bright: 1.58 },   // midday
+  { t: 0.55, sky: 0xffdca4, amb: [1.10, 1.03, 0.94], bright: 1.40 },   // afternoon
+  { t: 0.76, sky: 0xff8a5c, amb: [1.02, 0.92, 0.86], bright: 1.10 },   // dusk
+  { t: 1.00, sky: 0x2e3560, amb: [0.74, 0.80, 0.98], bright: 0.86 },   // night
+];
+function applyDaylight(t01) {
+  t01 = clamp(t01, 0, 1);
+  let i = 0;
+  while (i < DAY_KEYS.length - 2 && t01 > DAY_KEYS[i + 1].t) i++;
+  const a = DAY_KEYS[i], b = DAY_KEYS[i + 1];
+  const f = clamp((t01 - a.t) / ((b.t - a.t) || 1), 0, 1);
+  const q = Math.round(t01 * 200);
+  if (q === G._dayQ) return;              // repaint only when the light ticks
+  G._dayQ = q;
+  const sky = mixHex(a.sky, b.sky, f);       // 0xRRGGBB
+  const packed = C(sky);
+  const bright = a.bright + (b.bright - a.bright) * f;
+  // textured quads are shaded by their channel multipliers, so the sky tint has
+  // to be per channel: the window art keeps its lit city but takes the sky hue.
+  const cr = ((sky >> 16) & 255) / 255, cg = ((sky >> 8) & 255) / 255, cb = (sky & 255) / 255;
+  for (const qd of SKY) {
+    const g2 = qd.skyGlass ? 1.35 : 1;
+    const k = 256 * bright * g2;
+    qd.sr = Math.min(720, Math.round(k * (0.42 + 1.05 * cr)));
+    qd.sg = Math.min(720, Math.round(k * (0.42 + 1.05 * cg)));
+    qd.sb = Math.min(720, Math.round(k * (0.42 + 1.05 * cb)));
+    if (qd.skyGlass) qd.c = C(mixHex(sky, 0xffffff, 0.6));
+  }
+  const ar = a.amb[0] + (b.amb[0] - a.amb[0]) * f;
+  const ag = a.amb[1] + (b.amb[1] - a.amb[1]) * f;
+  const ab = a.amb[2] + (b.amb[2] - a.amb[2]) * f;
+  setAmbient(ar, ag, ab);
+  setFog(C(mixHex(sky, 0x05070a, 0.88)));
+}
+
+function clockText() {
+  const mins = 7 * 60 + G.dayT * 16 * 60;
+  const h24 = Math.floor(mins / 60) % 24;
+  const m = Math.floor((mins % 60) / 10) * 10;
+  const ampm = h24 < 12 ? 'AM' : 'PM';
+  const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+  return h12 + ':' + (m < 10 ? '0' : '') + m + ' ' + ampm;
 }
 
 function startGame() {
@@ -72,6 +128,8 @@ function startGame() {
   if (typeof SFX !== 'undefined') SFX.stopAction();
   G.mode = 'play';
   SFX.gameStart();
+  P.yawS = P.yaw; P.pitchS = P.pitch;
+  applyDaylight(0);
   announce('SHIFT START', 0xffe6b0);
 }
 
@@ -224,7 +282,9 @@ function serveCustomer(c) {
   return true;
 }
 
-function endShift() {
+function endShift(reason) {
+  if (G.mode === 'over') return;
+  G.endReason = reason || 'hearts';
   G.mode = 'over';
   G.action = null;
   if (typeof SFX !== 'undefined') SFX.stopAction();
@@ -296,6 +356,7 @@ function updatePlayer(dt) {
   if (IN.lookX || IN.lookY) {
     P.yaw += IN.lookX;                       // drag right -> turn right
     P.pitch = clamp(P.pitch - IN.lookY, -0.62, 0.55);   // drag down -> look down
+    P.lookT = 0.25;                          // keeps the glide alive briefly after a flick
     IN.lookX = 0; IN.lookY = 0;
   }
   const K = IN.keys;
@@ -303,9 +364,14 @@ function updatePlayer(dt) {
   const turn = (K['arrowright'] ? 1 : 0) - (K['arrowleft'] ? 1 : 0);
   const tilt = (K['arrowup'] ? 1 : 0) - (K['arrowdown'] ? 1 : 0);
   if (turn || tilt) {
-    P.yaw += turn * 1.9 * dt;
-    P.pitch = clamp(P.pitch + tilt * 1.2 * dt, -0.62, 0.55);
+    P.turnV = damp(P.turnV || 0, turn * 3.2, 18, dt);      // eased up to speed
+    P.tiltV = damp(P.tiltV || 0, tilt * 2.1, 18, dt);
+  } else {
+    P.turnV = damp(P.turnV || 0, 0, 16, dt);
+    P.tiltV = damp(P.tiltV || 0, 0, 16, dt);
   }
+  P.yaw += P.turnV * dt;
+  P.pitch = clamp(P.pitch + P.tiltV * dt, -0.62, 0.55);
   let fwd = (K['w'] ? 1 : 0) - (K['s'] ? 1 : 0);
   let str = (K['d'] ? 1 : 0) - (K['a'] ? 1 : 0);
   fwd += IN.mz; str += IN.mx;
@@ -329,10 +395,15 @@ function updatePlayer(dt) {
   REN.cam.x = P.x;
   REN.cam.z = P.z;
   REN.cam.y = 1.62 + bob + (G.shake > 0 ? Math.sin(G.t * 90) * 0.02 * G.shake : 0);
-  REN.cam.yaw = P.yaw + (G.shake > 0 ? Math.sin(G.t * 70) * 0.012 * G.shake : 0);
+  // the camera chases the aim so pointer flicks and key taps both glide
+  const lk = 1 - Math.exp(-dt * (P.lookT > 0 ? 30 : 24));
+  if (P.lookT > 0) P.lookT -= dt;
+  P.yawS = (P.yawS || 0) + (P.yaw - (P.yawS || 0)) * lk;
+  P.pitchS = (P.pitchS || 0) + (P.pitch - (P.pitchS || 0)) * lk;
+  REN.cam.yaw = P.yawS + (G.shake > 0 ? Math.sin(G.t * 70) * 0.012 * G.shake : 0);
   // lean in over the machine while cooking so the workspace is in frame
   P.lean = damp(P.lean || 0, G.action ? -0.17 : 0, 7, dt);
-  REN.cam.pitch = P.pitch + P.lean;
+  REN.cam.pitch = P.pitchS + P.lean;
   if (G.shake > 0) G.shake = Math.max(0, G.shake - dt * 2.2);
 }
 
@@ -420,14 +491,17 @@ function updateFx(dt) {
 function buildSprites() {
   REN.sprites.length = REN.staticSprites;
   for (const c of G.customers) {
-    const bobFrame = c.state === 'wait' ? (Math.floor(c.animT * 1.6) % 2) : 0;
+    const F = PERSON_FRAMES[c.variant];
+    const walking = c.state === 'walk' || c.state === 'leave';
     let tex;
-    if (c.state === 'happy') tex = PERSON_FRAMES[c.variant].happy;
-    else if (c.state === 'angry') tex = PERSON_FRAMES[c.variant].angry;
-    else tex = PERSON_FRAMES[c.variant].idle[bobFrame];
+    if (c.state === 'happy') tex = F.happy;
+    else if (c.state === 'angry') tex = F.angry;
+    else if (walking) tex = F.walk[Math.floor(c.animT * 8) % 2];   // two-step cycle
+    else tex = F.idle[Math.floor(c.animT * 1.6) % 2];
     const h = 1.74;
     const w = h * (PERSON_W / PERSON_H);
-    addSprite(c.x, 0, c.z, w, h, tex);
+    const hop = walking ? Math.abs(Math.sin(c.animT * 8 * Math.PI)) * 0.05 : 0;
+    addSprite(c.x, hop, c.z, w, h, tex);
     // order bubble
     const dcam = Math.hypot(c.x - REN.cam.x, c.z - REN.cam.z);
     if (dcam > 2.1 && (c.state === 'wait' || c.state === 'happy' || c.state === 'angry')) {
@@ -498,6 +572,7 @@ function updateGame(dt) {
     P.pitch = 0.02 + Math.sin(G.t * 0.19) * 0.02;
     REN.cam.x = P.x; REN.cam.z = P.z;
     REN.cam.y = 1.62 + Math.sin(G.t * 0.7) * 0.01;
+    P.yawS = P.yaw; P.pitchS = P.pitch;
     REN.cam.yaw = P.yaw; REN.cam.pitch = P.pitch;
     updateFx(dt);
     buildSprites();
@@ -511,6 +586,12 @@ function updateGame(dt) {
 
   updatePlayer(dt);
   G.focus = pickFocus();
+
+  // the shift clock: 10 minutes from opening to closing
+  G.shiftT += dt;
+  G.dayT = clamp(G.shiftT / G.shiftLen, 0, 1);
+  applyDaylight(G.dayT);
+  if (G.shiftT >= G.shiftLen) { endShift('time'); return; }
 
   // interaction
   if (G.action) {

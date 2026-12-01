@@ -309,7 +309,7 @@ const CUSTOMERS = [
 ];
 
 function makePerson(opts) {
-  const { shirt, pants, skin, hair, style = 0, mood = 0, bob = 0 } = opts;
+  const { shirt, pants, skin, hair, style = 0, mood = 0, bob = 0, pose = 0 } = opts;
   const t = newBuf(PERSON_W, PERSON_H);         // 32 x 64 px == 1.74 m tall
   const PX = (x, y, hex) => bPix(t, x, y, C(hex));
   const RC = (x, y, w, h, hex) => bRect(t, x, y, w, h, C(hex));
@@ -322,14 +322,17 @@ function makePerson(opts) {
   const shirtLo = shadeHex(shirt, 0.76);
   const pantsLo = shadeHex(pants, 0.78);
 
-  // --- legs (y 38..60) + shoes
-  for (let y = 38; y < 58 + yo; y++) {
-    for (let x = 12; x < 16; x++) PX(x, y, x < 14 ? pants : pantsLo);
-    for (let x = 16; x < 20; x++) PX(x, y, x < 18 ? pants : pantsLo);
-  }
-  RC(11, 58 + yo, 5, 4, 0x2b2420);
-  RC(16, 58 + yo, 5, 4, 0x231d1a);
-  PX(11, 58 + yo, 0x4a4038); PX(16, 58 + yo, 0x4a4038);
+  // --- legs (y 38..60) + shoes; walking poses lift one foot at a time
+  const liftL = pose === 1 ? 3 : 0;
+  const liftR = pose === 2 ? 3 : 0;
+  const yl = 58 + yo - liftL, yr = 58 + yo - liftR;
+  for (let y = 38; y < yl; y++) for (let x = 12; x < 16; x++) PX(x, y, x < 14 ? pants : pantsLo);
+  for (let y = 38; y < yr; y++) for (let x = 16; x < 20; x++) PX(x, y, x < 18 ? pants : pantsLo);
+  RC(11, yl - 3, 5, 3, shadeHex(pants, 0.92));
+  RC(16, yr - 3, 5, 3, shadeHex(pants, 0.82));
+  RC(11, yl, 5, 4, 0x2b2420);
+  RC(16, yr, 5, 4, 0x231d1a);
+  PX(11, yl, 0x4a4038); PX(16, yr, 0x4a4038);
 
   // --- torso (y 16..39)
   for (let y = 16; y < 39; y++) {
@@ -351,8 +354,9 @@ function makePerson(opts) {
     RC(8, y, 2, 1, y < 26 ? shirt : skin);
     RC(23, y, 2, 1, y < 26 ? shirtLo : skinLo);
   }
-  RC(8, 35, 2, 3, skin);
-  RC(23, 35, 2, 3, skinLo);
+  const armL = pose === 2 ? 3 : 0, armR = pose === 1 ? 3 : 0;
+  RC(8, 35 - armL, 2, 3, skin);
+  RC(23, 35 - armR, 2, 3, skinLo);
 
   // --- neck + head (y 6..15)
   RC(15, 13, 3, 4, skinLo);
@@ -400,6 +404,7 @@ function makePerson(opts) {
 // Pre-render the cast: neutral idle (2 bob frames), happy, angry.
 const PERSON_FRAMES = CUSTOMERS.map((c) => ({
   idle: [makePerson({ ...c, mood: 0, bob: 0 }), makePerson({ ...c, mood: 0, bob: 1 })],
+  walk: [makePerson({ ...c, mood: 0, bob: 0, pose: 1 }), makePerson({ ...c, mood: 0, bob: 1, pose: 2 })],
   happy: makePerson({ ...c, mood: 1, bob: 1 }),
   angry: makePerson({ ...c, mood: 2, bob: 0 }),
 }));

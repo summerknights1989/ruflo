@@ -50,6 +50,13 @@ const MAT = {
   glowPink: matFlat(0xff8fbb, { e: true }),
 };
 
+// Wallpaper/vinyl/tile UVs in world metres so the pattern continues across every
+// quad on a wall, and matches the phase buildBox() uses for the walls behind
+// them: u runs along the wall, v runs up the wall.
+function wallUV(a0, a1, y0, y1) {
+  return [a0, y0, a1, y0, a1, y1, a0, y1];
+}
+
 function boxAt(cx, cz, w, h, d, mats, y0 = 0) {
   buildBox(cx - w / 2, y0, cz - d / 2, cx + w / 2, y0 + h, cz + d / 2, mats);
 }
@@ -82,7 +89,11 @@ function pendantLamp(x, z, y = 2.55) {
   addSprite(x, y - 0.5, z, 2.6, 2.6, TEX.glow, { add: true, tint: 0xffa860, flat: true, alpha: 0.18 });
 }
 
+const SKY = [];          // window/sky panes recoloured by the time of day
+
 function buildWorld() {
+  SKY.length = 0;
+  G._dayQ = -1;                  // force the daylight pass to repaint the new quads
   REN.geo.length = 0;
   REN.dyn.length = 0;
   REN.sprites.length = 0;
@@ -104,7 +115,7 @@ function buildWorld() {
 
   // ----------------------------------------------------------------- shell --
   floorGrid(ROOM.x0, ROOM.z0, ROOM.x1, -4.6, MAT.floorK, 2);
-  floorGrid(ROOM.x0, -4.6, ROOM.x1, ROOM.z1, MAT.floor, 2);
+  floorGrid(ROOM.x0, -4.6, ROOM.x1, ROOM.z1, MAT.floor, 1.6);  // finer tiles: rounder light pools
   ceilGrid(ROOM.x0, ROOM.z0, ROOM.x1, ROOM.z1, MAT.ceil, 2);
 
   // back wall (kitchen) - tiled
@@ -116,17 +127,17 @@ function buildWorld() {
 
   // dining side of the left wall gets wallpaper above a vinyl wainscot
   buildQuad([[ROOM.x0 + 0.01, 1.15, -4.6], [ROOM.x0 + 0.01, 1.15, ROOM.z1], [ROOM.x0 + 0.01, 1.75, ROOM.z1], [ROOM.x0 + 0.01, 1.75, -4.6]],
-    MAT.wall, { n: [1, 0, 0], uv: [0, 1, 9, 1, 9, 0, 0, 0] });
+    MAT.wall, { n: [1, 0, 0], uv: wallUV(-4.6, ROOM.z1, 1.15, 1.75) });
   buildQuad([[ROOM.x0 + 0.012, 1.75, -4.6], [ROOM.x0 + 0.012, 1.75, ROOM.z1], [ROOM.x0 + 0.012, 2.55, ROOM.z1], [ROOM.x0 + 0.012, 2.55, -4.6]],
-    MAT.wall, { n: [1, 0, 0], uv: [0, 1, 9, 1, 9, 0, 0, 0] });
+    MAT.wall, { n: [1, 0, 0], uv: wallUV(-4.6, ROOM.z1, 1.75, 2.55) });
   buildQuad([[ROOM.x0 + 0.014, 0.0, -4.6], [ROOM.x0 + 0.014, 0.0, ROOM.z1], [ROOM.x0 + 0.014, 1.15, ROOM.z1], [ROOM.x0 + 0.014, 1.15, -4.6]],
-    MAT.vinyl, { n: [1, 0, 0], uv: [0, 1, 11, 1, 11, 0, 0, 0] });
+    MAT.vinyl, { n: [1, 0, 0], uv: wallUV(-4.6, ROOM.z1, 0, 1.15) });
   buildBox(ROOM.x0 + 0.02, 1.12, -4.6, ROOM.x0 + 0.1, 1.2, ROOM.z1, { all: MAT.chrome });
   buildBox(ROOM.x0 + 0.02, 0.0, -4.6, ROOM.x0 + 0.1, 0.18, ROOM.z1, { all: MAT.woodDark });
 
   // right wall: wallpaper + a row of framed pictures
   buildQuad([[ROOM.x1 - 0.01, 0, -4.6], [ROOM.x1 - 0.01, 0, ROOM.z1], [ROOM.x1 - 0.01, 2.6, ROOM.z1], [ROOM.x1 - 0.01, 2.6, -4.6]],
-    MAT.wall, { n: [-1, 0, 0], uv: [0, 2.6, 9, 2.6, 9, 0, 0, 0] });
+    MAT.wall, { n: [-1, 0, 0], uv: wallUV(-4.6, ROOM.z1, 0, 2.6) });
   for (let i = 0; i < 3; i++) {
     const z = -2.2 + i * 2.3;
     buildBox(ROOM.x1 - 0.12, 1.55, z, ROOM.x1 - 0.02, 2.2, z + 1.0, { all: MAT.woodDark, left: MAT.wood });
@@ -349,8 +360,9 @@ function buildWorld() {
     matFlat(0xf2e6c8), { n: [0, 0, 1], uv: [0, 1, 1, 1, 1, 0, 0, 0] });
   buildBox(-0.012, 2.93, ROOM.z0 + 0.06, 0.012, 3.04, ROOM.z0 + 0.07, { all: MAT.ink });
   buildBox(-0.012, 3.0, ROOM.z0 + 0.06, 0.09, 3.02, ROOM.z0 + 0.07, { all: MAT.ink });
-}
 
+  collectSky();
+}
 function buildTable(tx, tz) {
   boxAt(tx, tz, 1.15, 0.07, 1.15, { all: MAT.white, top: matFlat(0xf7efdc) }, 0.74);
   buildBox(tx - 0.31, 0.7, tz - 0.31, tx + 0.31, 0.74, tz + 0.31, { all: MAT.chrome });
@@ -497,8 +509,17 @@ function buildStationFountain() {
 }
 
 // ------------------------------------------------- simple box scene props --
+function collectSky() {
+  SKY.length = 0;
+  for (const q of REN.geo) {
+    if (q.t === TEX.night) { q.skyGlass = 0; SKY.push(q); }
+    else if (q.e && q.cz > 6 && q.cy > 0.8) { q.skyGlass = 1; SKY.push(q); }   // glass streaks on the front windows
+  }
+}
+
 function makeStaticScene() {
   buildWorld();
+  collectSky();
 }
 
 if (typeof globalThis !== 'undefined') globalThis.__MD_SCENE = { buildWorld, STATIONS, SLOTS, ROOM, COUNTER };

@@ -184,7 +184,7 @@ function onPointerMove(e) {
   if (UI.lookDrag.active && UI.lookDrag.id === e.pointerId) {
     const dx = e.clientX - UI.lookDrag.x, dy = e.clientY - UI.lookDrag.y;
     UI.lookDrag.x = e.clientX; UI.lookDrag.y = e.clientY;
-    const sens = TOUCH ? 0.0055 : 0.0032;   // radians per screen pixel
+    const sens = TOUCH ? 0.0088 : 0.0054;   // radians per screen pixel
     IN.lookX += dx * sens;
     IN.lookY += dy * sens;
   }
@@ -229,6 +229,7 @@ function parseKnobs() {
   num('spawn', KNOBS, 'spawn');
   num('zone', KNOBS, 'zone');
   num('level', KNOBS, 'startLevel');
+  num('shift', KNOBS, 'shiftLen');
   num('sharp', G.settings, 'sharp');
   if (q.has('mute')) G.muted = true;
 }
@@ -310,13 +311,15 @@ let BOOT_WATCH = 0;
 function init() {
   setupCanvas();
   buildWorld();
+  collectSky();
+  applyDaylight(G.dayT);
   REN.staticSprites = REN.sprites.length;
   G.best = loadBest();
   loadSettings();
   parseKnobs();
   G.mode = 'title';
   initTitleGuests();
-  P.x = 0; P.z = -6.05; P.yaw = 0; P.pitch = 0.02;
+  P.x = 0; P.z = -6.05; P.yaw = 0; P.pitch = 0.02; P.yawS = 0; P.pitchS = 0.02;
   startLoop();
   if (typeof setTimeout === 'function') {
     BOOT_WATCH = setTimeout(() => {
@@ -354,7 +357,9 @@ if (!HEADLESS) {
 // --------------------------------------------------------------- test api --
 const API = {
   REN, APP, G, P, IN, KNOBS, UI, TEX, PAL, ICON, STATIONS, SLOTS, ROOM, COUNTER,
+  PERSON_FRAMES, SKY, LIGHTS,
   layout, renderFrame, startLoop, buildWorld, startGame, resetShift,
+  applyDaylight, clockText, collectSky,
   setTouch: (v) => { TOUCH = !!v; },
   setSharp: (v) => { G.settings.sharp = v | 0; layout(); },
   requestFull, toggleFull, applyOrientationGate,
