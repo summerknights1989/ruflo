@@ -2086,7 +2086,7 @@
       const L1 = 154;
       const L2 = 114;
       const FLOOR_NUMBER = 1;
-      const BUILD = 44;
+      const BUILD = 45;
       const POWER_MAX = 20; // 15 live levels + 5 stored; damage, range and looks cap at 15
       const POWER_LIVE = 15;
       const powerTier = power => Math.min(POWER_LIVE, power) >= 15 ? 3 : power >= 10 ? 2 : power >= 5 ? 1 : 0;
@@ -6190,8 +6190,12 @@
         }
       }
 
-      // ---------- Dark rooms: a room stays dark until Aurel walks in, then its lights power on in a sweep
-      // from the door (about 0.9s). Robots sleep until the sweep reaches them, so every room starts fair.
+      // ---------- Dark rooms: a room wakes from the open airlock in a smooth, spatial light sweep.
+      function smooth01(value) {
+        const k = clamp(value, 0, 1);
+        return k * k * (3 - 2 * k);
+      }
+      const ROOM_LIGHT_SECONDS = 1.25;
       function lightRoom(index) {
         const room = game.floor?.rooms[index];
         if (!room || room.litT >= 0) return;
@@ -6201,59 +6205,106 @@
       function updateRoomLights(dt) {
         for (const room of game.floor.rooms) {
           if (room.litT < 0 || room.lit >= 1) continue;
-          room.litT += dt / .9;
+          room.litT += dt / ROOM_LIGHT_SECONDS;
           room.lit = Math.min(1, room.litT);
         }
       }
-      // The whole room fades up together like mains power arriving: an S-curve with three short dips
-      // where the fixtures stutter before they hold. 0 = lit, 1 = fully dark.
+      // A calm ease replaces the old three hard brightness dips. The moving front keeps a room from
+      // reading as one flat black rectangle while fixtures and enemies wake in the same order.
       function litCurve(k) {
-        if (k >= 1) return 1;
-        if (k <= 0) return 0;
-        const base = k * k * (3 - 2 * k);
-        const dip = (k > .2 && k < .27) || (k > .46 && k < .52) || (k > .7 && k < .73) ? .22 : 1;
-        return base * dip;
+        return smooth01(k);
+      }
+      function roomLightAt(index, wx) {
+        const room = game.floor?.rooms[index];
+        if (!room || room.lit >= 1) return 1;
+        if (room.litT < 0) return 0;
+        const progress = litCurve(room.lit);
+        const local = clamp((wx - index * ROOM_W) / ROOM_W, 0, 1);
+        const front = -.2 + progress * 1.48;
+        const softness = .14;
+        const edge = smooth01((local - (front - softness)) / (softness * 2));
+        return 1 - edge;
       }
       function darknessAt(wx) {
         const f = game.floor;
         if (!f) return 0;
         const r = clamp(Math.floor(wx / ROOM_W), 0, FLOOR_ROOMS - 1);
-        const room = f.rooms[r];
-        if (!room || room.lit >= 1) return 0;
-        if (wx < r * ROOM_W) return 0;
-        return clamp(1 - litCurve(room.lit), 0, 1);
+        return clamp(1 - roomLightAt(r, wx), 0, 1);
       }
-      // Ceiling fixtures stay off in the dark and stutter during the fade before they hold.
+      // Fixtures rise with the sweep and settle with a restrained, slow shimmer rather than strobing.
       function fixtureLight(wx) {
-        const d = darknessAt(wx);
-        if (d >= 1) return 0;
         const r = clamp(Math.floor(wx / ROOM_W), 0, FLOOR_ROOMS - 1);
         const room = game.floor?.rooms[r];
-        if (room && room.lit < 1 && room.litT >= 0) return Math.sin(visualTime * 47 + wx * .3) > -.3 ? 1 - d : .1;
-        return 1 - d;
+        const amount = roomLightAt(r, wx);
+        if (amount <= 0) return 0;
+        const shimmer = room && room.litT >= 0 && room.lit < 1
+          ? .96 + .04 * Math.sin(visualTime * 2.4 + r * 1.7)
+          : 1;
+        return amount * shimmer;
       }
       function drawDarkRooms(cam) {
         const f = game.floor;
         if (!f) return;
         const W = scene.width;
+        const stops = [0, .12, .34, .58, .82, 1];
         for (let r = 0; r < FLOOR_ROOMS; r++) {
           const room = f.rooms[r];
           if (room.lit >= 1) continue;
           const x0 = r * ROOM_W;
           const x1 = x0 + ROOM_W;
           if (x1 - cam < 0 || x0 - cam > W) continue;
-          const d = clamp(1 - litCurve(room.lit), 0, 1);
-          g.save();
-          g.globalAlpha = .92 * d;
-          rect(x0 - cam, 19, x1 - x0, BASE_H - 19, '#02040a');
-          // Light from the open door behind spills a little way into the dark.
-          const prev = f.rooms[r - 1];
-          if (prev && prev.gate.open && room.lit < .5) {
-            g.globalAlpha = .1 * d;
-            g.globalCompositeOperation = 'lighter';
-            fillPoly([[x0 - cam, 44], [x0 + 18 - cam, 44], [x0 + 74 - cam, FLOOR], [x0 - cam, FLOOR]], T('#bfe3ee'));
+          const veil = g.createLinearGradient(x0 - cam, 0, x1 - cam, 0);
+          for (const stop of stops) {
+            const darkness = darknessAt(x0 + ROOM_W * stop);
+            veil.addColorStop(stop, `rgba(3, 6, 16, ${.84 * darkness})`);
           }
+          const averageDark = darknessAt(x0 + ROOM_W * .5);
+          g.save();
+          g.fillStyle = veil;
+          g.fillRect(x0 - cam, 19, ROOM_W, BASE_H - 19);
+          // A little ceiling and floor falloff gives the darkness depth without crushing the set.
+          const falloff = g.createLinearGradient(0, 19, 0, BASE_H);
+          falloff.addColorStop(0, `rgba(1, 4, 12, ${.16 * averageDark})`);
+          falloff.addColorStop(.55, `rgba(2, 5, 13, ${.025 * averageDark})`);
+          falloff.addColorStop(1, `rgba(2, 5, 12, ${.13 * averageDark})`);
+          g.fillStyle = falloff;
+          g.fillRect(x0 - cam, 19, ROOM_W, BASE_H - 19);
           g.restore();
+
+          // The open hatch leaves a tapered pool of light on the threshold, even before the room wakes.
+          const prev = f.rooms[r - 1];
+          if (prev && prev.gate.open) {
+            const spill = .12 * darknessAt(x0 + 72);
+            if (spill > .005) {
+              g.save();
+              g.globalCompositeOperation = 'lighter';
+              g.globalAlpha = spill;
+              fillPoly([[x0 - cam, 35], [x0 + 18 - cam, 35], [x0 + 154 - cam, FLOOR], [x0 - cam, FLOOR]], T('#bfe3ee'));
+              g.imageSmoothingEnabled = true;
+              g.globalAlpha = spill * .8;
+              g.drawImage(lightSprite(T('#bfe3ee')), x0 - cam - 24, FLOOR - 122, 176, 118);
+              g.restore();
+              g.imageSmoothingEnabled = false;
+            }
+          }
+
+          // A soft cyan front travels from the hatch toward the far wall as the ceiling strips wake.
+          if (room.litT >= 0 && room.lit < 1) {
+            const progress = litCurve(room.lit);
+            const frontX = x0 + clamp(-.2 + progress * 1.48, 0, 1) * ROOM_W - cam;
+            const bloom = Math.sin(progress * Math.PI);
+            if (bloom > .01) {
+              g.save();
+              g.globalCompositeOperation = 'lighter';
+              g.imageSmoothingEnabled = true;
+              g.globalAlpha = .18 * bloom;
+              g.drawImage(lightSprite(T(DC.glow)), frontX - 70, 28, 140, FLOOR - 10);
+              g.globalAlpha = .12 * bloom;
+              rect(frontX - 1, 29, 2, FLOOR - 29, T(DC.glow));
+              g.restore();
+              g.imageSmoothingEnabled = false;
+            }
+          }
         }
       }
       // Sleeping robots in the dark: only a pair of red eyes, breathing slowly.
@@ -6286,19 +6337,27 @@
         }
       }
 
-      // ---------- Lift between floors: a short ride with the next deck, floor, and difficulty. The next
-      // floor is generated when the ride ends, and HP, power, and the gun carry over.
-      // ---------- Lift between floors (Build 21): the screen splits into five columns. Columns 1 and 5
-      // are the shaft rushing past in two parallax layers (girders, pipes, floor lights that flash as
-      // they pass); column 2 is the glass cabin top to bottom with Aurel inside; columns 3-4 are the
-      // floor card. Speed eases in, cruises, and eases out; black fades bracket the ride.
-      const LIFT_T = 4.8;
+      // ---------- Lift transit: a glass car descends through the ship's star-facing transfer tube.
+      // The run report reveals in sequence, holds long enough to read, then leaves with the car.
+      const LIFT_ENTER_T = 1.0;
+      const LIFT_DEPART_T = 6.15;
+      const LIFT_T = 8.45;
       function liftSpeed(t) {
-        const up = clamp(t / .9, 0, 1);
-        const down = clamp((LIFT_T - t) / 1.0, 0, 1);
-        return Math.min(up * up * (3 - 2 * up), down * down * (3 - 2 * down));
+        if (t < LIFT_ENTER_T) return .2 + .58 * smooth01(t / LIFT_ENTER_T);
+        if (t < LIFT_DEPART_T) return .035 + .025 * (.5 + .5 * Math.sin(t * 1.1));
+        return .06 + 1.35 * smooth01((t - LIFT_DEPART_T) / (LIFT_T - LIFT_DEPART_T));
+      }
+      function liftCarY(t, carH) {
+        const parked = Math.round(BASE_H * .5 - carH * .55);
+        const hidden = -carH - 20;
+        const exit = BASE_H + carH + 22;
+        if (t < LIFT_ENTER_T) return Math.round(hidden + (parked - hidden) * smooth01(t / LIFT_ENTER_T));
+        const depart = smooth01((t - LIFT_DEPART_T) / (LIFT_T - LIFT_DEPART_T));
+        return Math.round(parked + Math.sin(t * 2.1) * .7 + (exit - parked) * depart);
       }
       function startLift() {
+        const fromDeck = run.deck;
+        const fromFloor = run.floor;
         run.kills += game.defeated;
         run.time += game.elapsed;
         run.floor++;
@@ -6306,7 +6365,14 @@
           run.floor = 0;
           run.deck++;
         }
-        lift = { t: 0, dist: 0, done: false, deck: run.deck, floor: run.floor, chimeAt: 0 };
+        const p = game.player;
+        const summary = {
+          hp: p.hp, maxHp: p.maxHp, power: p.power, weapon: p.weapon,
+          credits: run.credits, kills: run.kills, seconds: Math.floor(run.time),
+          rooms: game.floor?.rooms.filter(room => room.cleared).length || FLOOR_ROOMS,
+          seed: run.seed
+        };
+        lift = { t: 0, dist: 0, done: false, deck: run.deck, floor: run.floor, fromDeck, fromFloor, summary, chimeAt: 0 };
         ui.sector.textContent = 'LIFT';
         ui.objective.textContent = `${DECKS[run.deck].name} F${run.floor + 1}`;
         setMode('lift');
@@ -6316,8 +6382,8 @@
         if (!lift) return;
         lift.t += dt;
         lift.dist += liftSpeed(lift.t) * 240 * dt;
-        // A soft tick each time a floor light passes the cabin.
-        const pass = Math.floor(lift.dist / 90);
+        // A soft tick each time a tube marker passes during travel.
+        const pass = Math.floor(lift.dist / 96);
         if (pass > lift.chimeAt) {
           lift.chimeAt = pass;
           Sound.sfx('reelTick');
@@ -6334,201 +6400,271 @@
         setMode('playing');
         Sound.sfx('airlock', 1);
       }
-      function drawShaftStrip(x0, w, d, outer) {
+      function drawShaftStrip(x0, w, d, outer, accent) {
         const H = BASE_H;
-        rect(x0, 0, w, H, T('#0a1322'));
-        // Far layer: wall plates with rivets, slow; a soft gradient gives the wall its curve.
+        const wall = g.createLinearGradient(x0, 0, x0 + w, 0);
+        wall.addColorStop(0, '#050a17');
+        wall.addColorStop(.5, T('#13243c'));
+        wall.addColorStop(1, '#050a17');
+        g.fillStyle = wall;
+        g.fillRect(x0, 0, w, H);
+        // Far wall plates slide slowly; close ribs and guide pipes move faster for tunnel depth.
         for (let i = -1; i < 7; i++) {
-          const y = ((i * 48 - d * .35) % 288 + 288) % 288 - 24;
+          const y = ((i * 48 - d * .32) % 288 + 288) % 288 - 24;
           rect(x0, y, w, 1, T('#1a2a40'));
           rect(x0, y + 1, w, 1, T('#0e1828'));
           for (let k = 6; k < w - 4; k += 14) rect(x0 + k, y + 6, 1, 1, T('#3d4f64'));
         }
         g.save();
-        g.globalAlpha = .18;
-        rect(outer > 0 ? x0 : x0 + Math.round(w * .5), 0, Math.round(w * .5), H, '#7fb2ff');
+        g.globalAlpha = .12;
+        rect(outer > 0 ? x0 : x0 + Math.round(w * .5), 0, Math.round(w * .5), H, accent);
         g.restore();
-        // One pipe with clamps.
-        for (const px of [Math.round(x0 + w * (outer > 0 ? .3 : .7))]) {
-          rect(px - 2, 0, 5, H, T('#1d2c40'));
-          rect(px - 1, 0, 1, H, T('#45607a'));
-          for (let i = -1; i < 9; i++) {
-            const y = ((i * 40 - d * .6) % 320 + 320) % 320 - 20;
-            rect(px - 3, y, 7, 3, T('#33465d'));
-            rect(px - 3, y, 7, 1, T('#6f86a0'));
-          }
+        const pipeX = Math.round(x0 + w * (outer > 0 ? .3 : .7));
+        rect(pipeX - 3, 0, 7, H, T('#1d2c40'));
+        rect(pipeX - 1, 0, 1, H, T('#7890a7'));
+        rect(pipeX + 1, 0, 1, H, T('#0a1422'));
+        for (let i = -1; i < 9; i++) {
+          const y = ((i * 40 - d * .58) % 320 + 320) % 320 - 20;
+          rect(pipeX - 4, y, 9, 3, T('#33465d'));
+          rect(pipeX - 4, y, 9, 1, T('#6f86a0'));
         }
-        // Near layer: girders and floor lights that flash as they pass the cabin's level.
         for (let i = -1; i < 4; i++) {
           const y = ((i * 90 - d) % 360 + 360) % 360 - 40;
+          const near = clamp(1 - Math.abs(y + 3 - H / 2) / 72, 0, 1);
           rect(x0, y, w, 7, T('#1d2f45'));
           rect(x0, y, w, 1, T('#52617d'));
           rect(x0, y + 6, w, 1, T('#0b1422'));
           for (let k = 3; k < w; k += 9) rect(x0 + k, y + 2, 4, 3, T('#0e1828'));
-          const near = clamp(1 - Math.abs(y + 3 - H / 2) / 60, 0, 1);
           g.save();
           g.globalCompositeOperation = 'lighter';
           g.imageSmoothingEnabled = true;
-          g.globalAlpha = .15 + near * .5;
-          g.drawImage(lightSprite('#bfe3ee'), x0 + w / 2 - 22, y - 16, 44, 44);
+          g.globalAlpha = (.08 + near * .28) * (.92 + .08 * Math.sin(visualTime * 2.2 + i));
+          g.drawImage(lightSprite(accent), x0 + w / 2 - 24, y - 17, 48, 48);
           g.restore();
           g.imageSmoothingEnabled = false;
-          rect(x0 + 4, y + 8, w - 8, 2, near > .3 ? '#d8f0f4' : T('#7fb0c0'));
+          rect(x0 + 4, y + 8, Math.max(1, w - 8), 2, tintMix(T('#7fb0c0'), '#d8f0f4', near * .62));
         }
-        // Perspective: the outer edge falls into shadow.
+        // Outer bevel catches the deck signal; the far edge falls into a cool shadow.
         g.save();
         for (let k = 0; k < 3; k++) {
-          g.globalAlpha = .22 - k * .07;
+          g.globalAlpha = .2 - k * .06;
           const bw = Math.round(w * (.18 + k * .14));
           rect(outer > 0 ? x0 + w - bw : x0, 0, bw, H, '#02040a');
         }
         g.restore();
+        rect(outer > 0 ? x0 + w - 1 : x0, 0, 1, H, accent);
       }
-      function drawGlassLift(x0, w, d, sp, t) {
+      function drawLiftTube(x0, w, d, accent) {
         const H = BASE_H;
         const cx = Math.round(x0 + w / 2);
-        const bob = Math.round(Math.sin(t * 7) * sp);
-        // The cabin's back wall is glass onto open space: a star field drifting up as the lift drops,
-        // a nebula band, and the curve of a planet with its atmosphere at the bottom.
-        rect(x0, 0, w, H, '#04070e');
         g.save();
-        g.globalAlpha = .35;
-        rect(x0, 60, w, 70, '#1a1450');
-        rect(x0, 80, w, 28, '#2a1a60');
+        g.globalAlpha = .32;
+        rect(x0 + 3, 0, Math.max(1, w - 6), H, '#071329');
         g.restore();
-        for (let i = 0; i < 46; i++) {
-          const h = Math.sin(i * 127.1) * 43758.5453;
-          const fx = h - Math.floor(h);
-          const h2 = Math.sin(i * 311.7) * 12345.678;
-          const fy = h2 - Math.floor(h2);
-          const layer = i % 3;
-          const sy = ((fy * H + d * (.08 + layer * .07)) % H + H) % H;
-          const bright = layer === 2 ? '#ffffff' : layer === 1 ? '#bfe3ee' : '#6f86a0';
-          rect(x0 + 4 + Math.floor(fx * (w - 8)), Math.floor(sy), layer === 2 && Math.sin(t * 3 + i) > .6 ? 2 : 1, 1, bright);
+        const glass = g.createLinearGradient(x0, 0, x0 + w, 0);
+        glass.addColorStop(0, 'rgba(4, 10, 24, .2)');
+        glass.addColorStop(.48, 'rgba(24, 52, 88, .12)');
+        glass.addColorStop(1, 'rgba(4, 10, 24, .3)');
+        g.fillStyle = glass;
+        g.fillRect(x0 + 3, 0, Math.max(1, w - 6), H);
+        for (const side of [0, 1]) {
+          const rx = side ? x0 + w - 8 : x0 + 4;
+          rect(rx, 0, 4, H, T('#1d2c40'));
+          rect(rx + (side ? 2 : 0), 0, 1, H, accent);
+          rect(rx + (side ? 0 : 3), 0, 1, H, T('#0a1422'));
         }
+        for (let i = -1; i < 7; i++) {
+          const y = ((i * 42 - d * 1.15) % 294 + 294) % 294 - 26;
+          const near = clamp(1 - Math.abs(y + 3 - H * .52) / 100, 0, 1);
+          rect(x0 + 3, y, Math.max(1, w - 6), 5, T('#24384d'));
+          rect(x0 + 3, y, Math.max(1, w - 6), 1, T('#7890a7'));
+          rect(x0 + 3, y + 4, Math.max(1, w - 6), 1, T('#091322'));
+          rect(cx - 2, y + 1, 4, 2, tintMix(T('#33465d'), accent, .18 + near * .42));
+          if (near > .12) {
+            g.save();
+            g.globalCompositeOperation = 'lighter';
+            g.imageSmoothingEnabled = true;
+            g.globalAlpha = .1 + near * .16;
+            g.drawImage(lightSprite(accent), cx - 20, y - 12, 40, 30);
+            g.restore();
+            g.imageSmoothingEnabled = false;
+          }
+        }
+        rect(x0, 0, 1, H, '#030712');
+        rect(x0 + w - 1, 0, 1, H, '#030712');
+      }
+      function drawGlassLift(x0, w, d, sp, t, accent) {
+        const H = BASE_H;
+        const carH = 118;
+        const carW = Math.max(26, w - 14);
+        const carX = Math.round(x0 + (w - carW) / 2);
+        const carY = liftCarY(t, carH);
+        const cx = Math.round(carX + carW / 2);
+        const windowX = carX + 6;
+        const windowW = Math.max(8, carW - 12);
+        const windowY = carY + 18;
+        const floorY = carY + carH - 20;
+        const windowH = Math.max(20, floorY - windowY + 2);
+        const motion = clamp(sp, 0, 1.2);
+        // Cable and side guides stay in the shaft while the glass cabin enters, pauses, and descends.
+        rect(cx - 2, Math.min(carY - 26, H - 1), 4, Math.max(1, Math.min(carH + 52, H - Math.max(0, carY - 26))), T('#0b1422'));
+        rect(cx - 1, Math.min(carY - 24, H - 1), 1, Math.max(1, Math.min(carH + 48, H - Math.max(0, carY - 24))), T('#6f86a0'));
+        const leftRail = x0 + 4;
+        const rightRail = x0 + w - 8;
+        rect(leftRail, 0, 3, H, T('#16243a'));
+        rect(leftRail + 1, 0, 1, H, '#6f86a0');
+        rect(rightRail, 0, 3, H, T('#16243a'));
+        rect(rightRail + 1, 0, 1, H, '#0a1422');
+        // Deep contact shadow makes the carriage sit inside the tube rather than float over it.
         g.save();
-        g.globalAlpha = .9;
-        pixelCircle(cx + 30, H + 40, 78, '#2b4a8a');
-        pixelCircle(cx + 30, H + 40, 72, '#1e3566');
-        g.globalAlpha = .35;
-        pixelCircle(cx + 30, H + 40, 84, '#7fb2ff');
+        g.globalAlpha = .44;
+        rect(carX - 4, carY + 6, carW + 8, carH, '#02040a');
         g.restore();
-        for (let i = 0; i < 6; i++) rect(x0 + 6 + i * 11, H - 26 + (i % 2) * 3, 6, 2, '#2f5aa8');
-        // Cabin: rails, glass, ceiling light, floor plate. It fills the column top to bottom.
-        const left = x0 + 7;
-        const right = x0 + w - 7;
-        const floorY = H - 74 + bob;
+        rect(carX - 3, carY, carW + 6, carH, '#030712');
+        rect(carX - 2, carY + 2, carW + 4, carH - 4, T('#33465d'));
+        rect(carX, carY + 3, carW, carH - 6, T('#16243a'));
+        rect(carX + 2, carY + 4, carW - 4, 2, T('#a9bccd'));
+        rect(carX + 2, carY + 6, 2, carH - 12, accent);
+        rect(carX + carW - 4, carY + 6, 2, carH - 12, T('#0a1422'));
+        // Menu-space stars and planetary color remain visible through the cool, layered glass.
+        const pane = g.createLinearGradient(windowX, windowY, windowX + windowW, windowY + windowH);
+        pane.addColorStop(0, 'rgba(32, 67, 112, .42)');
+        pane.addColorStop(.55, 'rgba(9, 22, 45, .28)');
+        pane.addColorStop(1, 'rgba(3, 10, 25, .58)');
+        g.fillStyle = pane;
+        g.fillRect(windowX, windowY, windowW, windowH);
+        rect(windowX, windowY, windowW, 1, '#a9d3e2');
+        rect(windowX, windowY + windowH - 1, windowW, 1, T('#45607a'));
+        const p = game.player;
+        const keep = { x: p.x, y: p.y, grounded: p.grounded, vx: p.vx, aim: p.aim, aimX: p.aimX, aimY: p.aimY,
+          hairY: p.hairY, capeY: p.capeY, hairX: p.hairX, capeX: p.capeX, face: p.face, animMove: p.animMove, arcOn: p.arcOn, arc: p.arc };
+        Object.assign(p, { x: cx - p.w / 2, y: floorY - p.h, grounded: true, vx: 0, aim: 1, aimX: .24, aimY: -.97, face: 1, animMove: 0,
+          hairY: -2.2 - motion * 2.4 + Math.sin(t * 3.2) * .35,
+          capeY: -2.8 - motion * 3.1,
+          hairX: -1.4 - motion * 1.3,
+          capeX: -2.5 - motion * 2 + Math.sin(t * 2.4) * .5 });
         g.save();
-        g.globalAlpha = .14;
-        rect(left, 20 + bob, right - left, floorY - 20 - bob, '#7ff0e0');
-        g.globalAlpha = .22;
-        for (let i = 0; i < 3; i++) {
-          const y = ((i * 80 - d * 1.4) % 240 + 240) % 240;
-          fillPoly([[left + 4, y + bob], [left + 12, y + bob], [left + 2, y + 22 + bob], [left - 6 + 4, y + 22 + bob]], '#ffffff');
-        }
-        g.restore();
-        rect(left - 3, 12 + bob, 4, H - 18, T('#33465d'));
-        rect(right - 1, 12 + bob, 4, H - 18, T('#33465d'));
-        rect(left - 2, 12 + bob, 1, H - 18, T('#8fa4b8'));
-        rect(right, 12 + bob, 1, H - 18, T('#8fa4b8'));
-        for (const y of [40, 110]) {
-          rect(left, y + bob, right - left, 1, T('#45607a'));
-          rect(left, y + 1 + bob, right - left, 1, T('#1d2c40'));
-        }
-        // Roof: a thick plate with a lit strip under it, a hoist block and the cable running up.
-        rect(cx - 2, 0, 4, 10 + bob, T('#0e1828'));
-        rect(cx - 1, 0, 1, 10 + bob, T('#45607a'));
-        rect(cx - 7, 6 + bob, 14, 6, T('#33465d'));
-        rect(cx - 6, 7 + bob, 12, 1, T('#8fa4b8'));
-        rect(left - 6, 10 + bob, right - left + 12, 9, T('#1d2c40'));
-        rect(left - 6, 10 + bob, right - left + 12, 2, T('#52617d'));
-        rect(left - 6, 18 + bob, right - left + 12, 1, T('#0b1422'));
-        for (let k = left; k < right; k += 10) rect(k, 13 + bob, 2, 2, T('#0e1828'));
-        rect(left + 6, 19 + bob, right - left - 12, 2, '#d8f0f4');
+        g.beginPath();
+        g.rect(windowX + 2, windowY + 1, Math.max(1, windowW - 4), Math.max(1, windowH - 2));
+        g.clip();
+        // Overhead cabin light and its falloff tie the rider into the capsule.
         g.save();
         g.globalCompositeOperation = 'lighter';
-        g.globalAlpha = .12;
-        fillPoly([[left + 6, 9 + bob], [right - 6, 9 + bob], [right, floorY], [left, floorY]], '#bfe3ee');
+        g.imageSmoothingEnabled = true;
+        g.globalAlpha = .18 + .04 * Math.sin(t * 2.4);
+        g.drawImage(lightSprite(accent), cx - 32, windowY - 8, 64, windowH + 22);
         g.restore();
-        rect(left - 3, floorY, right - left + 6, 6, T('#465d75'));
-        rect(left - 3, floorY, right - left + 6, 1, T('#a9bccd'));
-        rect(left - 3, floorY + 6, right - left + 6, H - floorY - 6, T('#0b1422'));
-        for (let k = 0; k < 4; k++) rect(left + 2 + k * 18, floorY + 2, 10, 2, k % 2 ? PAL.warm : '#1a1420');
-        // Under-floor works: motor housing, cable drums, a warning stripe, exhaust flicker.
-        rect(left + 4, floorY + 12, right - left - 8, 22, T('#16243a'));
-        rect(left + 6, floorY + 14, right - left - 12, 2, T('#45607a'));
-        for (let k = 0; k < 3; k++) rect(left + 8 + k * 22, floorY + 20, 12, 10, T('#1d2c40'));
-        for (let k = 0; k < 3; k++) rect(left + 11 + k * 22, floorY + 23, 6, 4, Math.floor(t * 10 + k) % 3 ? T('#33465d') : PAL.warm);
-        for (let k = 0; k < right - left - 8; k += 8) rect(left + 4 + k, floorY + 38, 4, 3, k % 16 ? '#1a1420' : PAL.warm);
-        rect(cx - 2, floorY + 44, 4, H - floorY - 44, T('#0e1828'));
-        rect(cx - 1, floorY + 44 + Math.floor((t * 60) % 12), 2, 3, '#7fb0c0');
-        // Aurel rides it like he owns it: weight on one leg, gun up, hair and cape lifted by the drop.
-        const p = game.player;
-        const keep = { x: p.x, y: p.y, grounded: p.grounded, vx: p.vx, aim: p.aim, aimX: p.aimX, aimY: p.aimY, hairY: p.hairY, capeY: p.capeY, hairX: p.hairX, capeX: p.capeX, face: p.face, animMove: p.animMove };
-        Object.assign(p, { x: cx - 8, y: floorY - p.h, grounded: true, vx: 0, aim: 1, aimX: .35, aimY: -.94, face: 1, animMove: 0,
-          hairY: -3 - sp * 3 + Math.sin(t * 9) * .6, capeY: -4 - sp * 4, hairX: -2 - sp, capeX: -4 - sp * 2 + Math.sin(t * 5) });
+        g.imageSmoothingEnabled = false;
         drawPlayer(0);
+        g.restore();
         Object.assign(p, keep);
+        // Reflections, status lamps and the armored sill are drawn over the rider as glass/front trim.
+        g.save();
+        g.globalAlpha = .12;
+        fillPoly([[windowX + 3, windowY + 2], [windowX + 12, windowY + 2], [windowX + windowW - 5, windowY + windowH - 2], [windowX + windowW - 11, windowY + windowH - 2]], '#e8f4ff');
+        g.globalAlpha = .08;
+        rect(windowX + 3, windowY + 10 + Math.floor((d * .08) % Math.max(1, windowH - 12)), windowW - 6, 1, '#ffffff');
+        g.restore();
+        rect(carX - 2, carY + 13, carW + 4, 5, T('#1d2c40'));
+        rect(carX - 2, carY + 13, carW + 4, 1, T('#7890a7'));
+        rect(carX - 2, floorY - 2, carW + 4, 5, T('#465d75'));
+        rect(carX - 2, floorY - 2, carW + 4, 1, '#d8e3eb');
+        for (let k = 0; k < Math.max(1, Math.floor((carW - 8) / 12)); k++) {
+          const sx = carX + 4 + k * 12;
+          rect(sx, floorY + 1, 7, 2, k % 2 ? T('#1a1420') : PAL.warm);
+        }
+        rect(cx - 3, carY + 7, 6, 3, T('#0a1422'));
+        rect(cx - 2, carY + 8, 4, 1, accent);
+        rect(carX + 6, carY + 5, 4, 2, Math.sin(t * 2.2) > -.35 ? accent : T('#33465d'));
+        rect(carX + carW - 10, carY + 5, 4, 2, Math.sin(t * 2.2 + 1.1) > -.35 ? PAL.warm : T('#33465d'));
+        rect(carX - 2, carY + carH - 10, carW + 4, 7, T('#1d2c40'));
+        rect(carX - 2, carY + carH - 10, carW + 4, 1, T('#6f86a0'));
+        for (let k = 0; k < Math.max(1, Math.floor((carW + 2) / 8)); k++) rect(carX - 1 + k * 8, carY + carH - 8, 4, 3, k % 2 ? '#1a1420' : PAL.warm);
+        label(`LIFT ${String((lift?.deck ?? run.deck) + 1).padStart(2, '0')} / TRANSFER`, cx, carY + 11, '#e5f4ff', 4, 'center', smooth01(t / .35));
       }
       function drawLiftCard(x0, w, t) {
         const H = BASE_H;
-        const deck = DECKS[lift ? lift.deck : run.deck];
+        const deckIndex = lift ? lift.deck : run.deck;
         const floor = lift ? lift.floor : run.floor;
-        const tint = { blue: '#7fb2ff', orange: '#ffb35a', purple: '#c49bff' }[deck.key];
-        const cx = Math.round(x0 + w / 2);
-        const top = 22;
-        const bottom = H - 22;
-        const left = x0 + 10;
-        const right = x0 + w - 10;
-        // Card: deep navy glass with a vertical gradient, a 1px rim in the deck's tint, gold corner
-        // ticks, a hairline divider under the heading, and a slow highlight drifting down.
-        const rim = tint;
-        rect(left - 2, top - 2, right - left + 4, bottom - top + 4, '#06091a');
-        for (let y = top; y < bottom; y++) {
-          const k = (y - top) / (bottom - top);
-          rect(left, y, right - left, 1, k < .5 ? tintMix('#0f1b40', '#0a1230', k * 2) : tintMix('#0a1230', '#070b22', (k - .5) * 2));
+        const deck = DECKS[deckIndex];
+        const accent = { blue: '#7fb2ff', orange: '#ffb35a', purple: '#c49bff' }[deck.key];
+        const summary = lift?.summary || { hp: game.player.hp, maxHp: game.player.maxHp, power: game.player.power, weapon: game.player.weapon, credits: run.credits, kills: run.kills, seconds: Math.floor(run.time), rooms: FLOOR_ROOMS };
+        const enter = smooth01((t - .25) / .75);
+        const depart = smooth01((t - LIFT_DEPART_T) / (LIFT_T - LIFT_DEPART_T));
+        const alpha = enter * (1 - depart);
+        const panelW = Math.max(38, Math.round(w - 20));
+        const left = Math.round(x0 + (w - panelW) / 2 + (1 - enter) * 12);
+        const right = left + panelW;
+        const top = Math.round(18 + (1 - enter) * 8 + depart * 42);
+        const bottom = H - 18 + depart * 42;
+        const cx = Math.round((left + right) / 2);
+        const inner = panelW - 20;
+        if (alpha > .001) {
+          g.save();
+          g.globalAlpha = alpha;
+          rect(left - 5, top + 5, panelW + 10, bottom - top, '#02040a');
+          const glass = g.createLinearGradient(left, top, left, bottom);
+          glass.addColorStop(0, 'rgba(15, 31, 65, .94)');
+          glass.addColorStop(.52, 'rgba(8, 18, 42, .92)');
+          glass.addColorStop(1, 'rgba(5, 10, 28, .96)');
+          g.fillStyle = glass;
+          g.fillRect(left, top, panelW, bottom - top);
+          rect(left, top, panelW, 2, accent);
+          rect(left, top + 2, 2, bottom - top - 4, T('#344c72'));
+          rect(right - 2, top + 2, 2, bottom - top - 4, T('#101a30'));
+          rect(left, bottom - 2, panelW, 2, T('#0a1225'));
+          for (const [cx0, cy0] of [[left + 2, top + 3], [right - 7, top + 3], [left + 2, bottom - 5], [right - 7, bottom - 5]]) {
+            rect(cx0, cy0, 5, 2, PAL.warm);
+            rect(cx0 + 1, cy0 + 2, 3, 1, '#1a1420');
+          }
+          const sweepX = left + 4 + ((t * 22) % Math.max(1, panelW - 8));
+          g.globalAlpha = alpha * .08;
+          rect(sweepX, top + 4, 1, bottom - top - 8, '#ffffff');
+          g.restore();
         }
+        const reveal = (at, duration = .38) => smooth01((t - at) / duration);
+        const text = (value, x, y, color, size, align, at, duration = .38) => {
+          const show = reveal(at, duration);
+          label(value, x, Math.round(y + (1 - show) * 3 + depart * 42), color, size, align, alpha * show);
+        };
+        const count = (value, at, duration = .7) => Math.floor(Math.max(0, value) * reveal(at, duration));
+        text('TRANSIT MANIFEST', cx, top + 12, '#9fb6d0', 5, 'center', .42);
+        text('NEXT STOP', cx, top + 24, '#d8e7f1', 6, 'center', .62);
+        const titleSize = clamp(Math.floor(inner / 7.4), 8, 14);
+        text(`${deck.name} DECK`, cx, top + 42, accent, titleSize, 'center', .68);
+        const threat = Math.round(floorDifficulty(deckIndex, floor) * 100);
+        text(`FLOOR ${String(floor + 1).padStart(2, '0')}  /  THREAT ${threat}%`, cx, top + 56, '#fff2d4', 5, 'center', .92);
+        const step = deckIndex * FLOORS_PER_DECK + floor;
+        const segGap = 2;
+        const segW = Math.max(3, Math.floor((panelW - 32 - segGap * 8) / (DECKS.length * FLOORS_PER_DECK)));
+        const total = segW * (DECKS.length * FLOORS_PER_DECK) + segGap * (DECKS.length * FLOORS_PER_DECK - 1);
+        const start = cx - total / 2;
+        const barAlpha = alpha * reveal(1.08, .6);
         g.save();
-        g.globalAlpha = .05;
-        for (let y = top; y < bottom; y += 4) rect(left, y, right - left, 2, '#ffffff');
-        g.globalAlpha = .55;
-        rect(left - 2, top - 2, right - left + 4, 1, rim);
-        rect(left - 2, bottom + 1, right - left + 4, 1, rim);
-        rect(left - 2, top - 2, 1, bottom - top + 4, rim);
-        rect(right + 1, top - 2, 1, bottom - top + 4, rim);
-        g.restore();
-        for (const [gx, gy] of [[left - 2, top - 2], [right - 8, top - 2], [left - 2, bottom - 1], [right - 8, bottom - 1]]) rect(gx, gy, 10, 2, '#f4c24f');
-        rect(left + 12, top + 24, right - left - 24, 1, tintMix(rim, '#0b0814', .4));
-        const sweepY = top + ((t * 40) % (bottom - top));
-        g.save();
-        g.globalAlpha = .08;
-        rect(left, sweepY, right - left, 6, '#ffffff');
-        g.restore();
-        const show = at => clamp((t - at) / .3, 0, 1) * (t > LIFT_T - .4 ? clamp((LIFT_T - t) / .3, 0, 1) : 1);
-        const slide = at => Math.round((1 - show(at)) * 6);
-        const pop = at => .78 + .22 * show(at);
-        label('DESCENDING', cx, top + 14 + slide(.3), '#8a9bd0', Math.round(6 * pop(.3)), 'center', show(.3));
-        label(`${deck.name} DECK`, cx, top + 48 + slide(.5), Math.sin(t * 3) > .6 ? '#ffffff' : tint, Math.round(21 * pop(.5)), 'center', show(.5));
-        label(`FLOOR ${floor + 1}`, cx - 30, top + 68 + slide(.7), '#fff6dc', Math.round(10 * pop(.7)), 'center', show(.7));
-        label(`${Math.round(floorDifficulty(lift ? lift.deck : run.deck, floor) * 100)}%`, cx + 34, top + 68 + slide(.7), tint, Math.round(10 * pop(.7)), 'center', show(.7));
-        const step = lift ? lift.deck * FLOORS_PER_DECK + lift.floor : 0;
-        g.save();
-        g.globalAlpha = show(.9);
+        g.globalAlpha = barAlpha;
         for (let i = 0; i < DECKS.length * FLOORS_PER_DECK; i++) {
-          const px = cx - 52 + i * 13;
-          const color = i < step ? '#7ff0e0' : i === step ? (Math.floor(t * 6) % 2 ? '#ffffff' : tint) : T('#33465d');
-          rect(px, top + 74 + slide(.9), 9, 3, color);
-          if (i % FLOORS_PER_DECK === FLOORS_PER_DECK - 1 && i < 8) rect(px + 10, top + 73, 1, 5, T('#45607a'));
+          const pulse = i === step ? .5 + .5 * Math.sin(t * 3.2) : 1;
+          const color = i < step ? T('#7ff0e0') : i === step ? tintMix(accent, '#ffffff', .24 + pulse * .22) : T('#33465d');
+          rect(start + i * (segW + segGap), top + 66 + depart * 42, segW, 4, color);
         }
         g.restore();
-        const p = game.player;
-        rect(left + 12, top + 86, right - left - 24, 1, tintMix(rim, '#0b0814', .4));
-        label(`PWR ${p.power}`, cx - 40, top + 98 + slide(1.1), '#ff9a7a', 6, 'center', show(1.1));
-        label(`HP ${p.hp}/${p.maxHp}`, cx, top + 98 + slide(1.1), '#7dff9a', 6, 'center', show(1.1));
-        label(`${run.credits} COINS`, cx + 42, top + 98 + slide(1.1), '#ffd36c', 6, 'center', show(1.1));
-        label(`${WEAPONS[p.weapon]?.name || ''}`, cx, top + 112 + slide(1.3), WEAPONS[p.weapon]?.light || '#fff6dc', 6, 'center', show(1.3));
-        const kills = run.kills + (game?.defeated || 0);
-        label(`${kills} HOSTILES DOWN  -  ${Math.floor(run.time + (game?.elapsed || 0))}s`, cx, top + 128 + slide(1.5), '#7584c0', 5, 'center', show(1.5));
+        rect(left + 10, top + 76 + depart * 42, panelW - 20, 1, tintMix(accent, '#0b0814', .48));
+        text('CARRYOVER', left + 12, top + 88, '#9fb6d0', 5, 'left', 1.25);
+        const cols = [left + 12 + inner * .18, cx, right - 12 - inner * .18];
+        text('HP', cols[0], top + 101, '#7dff9a', 5, 'center', 1.42);
+        text(`${count(summary.hp, 1.42)}/${summary.maxHp}`, cols[0], top + 113, '#e8f4ec', 8, 'center', 1.42);
+        text('POWER', cols[1], top + 101, '#ff9a7a', 5, 'center', 1.52);
+        text(String(count(summary.power, 1.52)).padStart(2, '0'), cols[1], top + 113, '#fff0df', 8, 'center', 1.52);
+        text('CREDITS', cols[2], top + 101, '#ffd36c', 5, 'center', 1.62);
+        text(String(count(summary.credits, 1.62)), cols[2], top + 113, '#fff1d0', 8, 'center', 1.62);
+        text('LOADOUT', left + 12, top + 128, '#9fb6d0', 5, 'left', 1.76);
+        text((WEAPONS[summary.weapon]?.name || '').toUpperCase(), right - 12, top + 128, WEAPONS[summary.weapon]?.light || '#fff6dc', 6, 'right', 1.76);
+        rect(left + 10, top + 137 + depart * 42, panelW - 20, 1, tintMix(accent, '#0b0814', .48));
+        text('RUN SUMMARY', left + 12, top + 149, '#9fb6d0', 5, 'left', 1.95);
+        text(`${String(count(summary.kills, 2.05, .85)).padStart(2, '0')} HOSTILES`, left + 12, top + 164, '#e6edf5', 6, 'left', 2.05, .5);
+        const sec = count(summary.seconds, 2.05, .85);
+        text(`${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')} RUN TIME`, right - 12, top + 164, '#e6edf5', 6, 'right', 2.05, .5);
+        text(`${String(summary.rooms).padStart(2, '0')} / ${FLOOR_ROOMS} ROOMS SECURED`, cx, top + 180, accent, 5, 'center', 2.32, .5);
       }
       function drawLiftScene() {
         const W = scene.width;
@@ -6537,20 +6673,36 @@
         const d = lift ? lift.dist : 0;
         const sp = liftSpeed(t);
         const pw = W / 5;
-        rect(0, 0, W, H, '#04070e');
-        drawShaftStrip(0, Math.round(pw), d, -1);
-        drawShaftStrip(Math.round(pw * 4), W - Math.round(pw * 4), d, 1);
-        drawGlassLift(Math.round(pw), Math.round(pw), d, sp, t);
+        const deck = DECKS[lift ? lift.deck : run.deck];
+        const accent = { blue: '#7fb2ff', orange: '#ffb35a', purple: '#c49bff' }[deck.key];
+        // Reuse the title screen's exact pixel-space backdrop, then frame it as a view through the ship.
+        drawSpace(visualTime, 120);
+        g.save();
+        g.globalAlpha = .24;
+        rect(0, 0, W, H, '#030817');
+        g.restore();
+        drawShaftStrip(0, Math.round(pw), d, -1, accent);
+        drawLiftTube(Math.round(pw), Math.round(pw), d, accent);
+        drawShaftStrip(Math.round(pw * 4), W - Math.round(pw * 4), d, 1, accent);
+        drawGlassLift(Math.round(pw), Math.round(pw), d, sp, t, accent);
         drawLiftCard(Math.round(pw * 2), Math.round(pw * 2), t);
         for (const i of [1, 2, 4]) {
           const x = Math.round(i * pw);
-          rect(x - 1, 0, 3, H, '#0b0814');
-          rect(x, 0, 1, H, i === 2 ? '#4f72f2' : '#2c4459');
+          rect(x - 1, 0, 3, H, '#070d1a');
+          rect(x, 0, 1, H, i === 2 ? accent : T('#2c4459'));
+          rect(x + 2, 0, 1, H, '#02050c');
         }
-        const fade = t < .4 ? 1 - t / .4 : t > LIFT_T - .35 ? (t - (LIFT_T - .35)) / .35 : 0;
-        if (fade > 0) {
+        if (!vignette || vignette.width !== W) buildVignette();
+        g.save();
+        g.globalAlpha = .66;
+        g.drawImage(vignette, 0, 0);
+        g.restore();
+        const fadeIn = 1 - smooth01(t / .42);
+        const fadeOut = smooth01((t - (LIFT_T - .35)) / .35);
+        const fade = Math.max(fadeIn * .72, fadeOut);
+        if (fade > .001) {
           g.save();
-          g.globalAlpha = clamp(fade, 0, 1);
+          g.globalAlpha = fade;
           rect(0, 0, W, H, '#000000');
           g.restore();
         }
@@ -11148,7 +11300,7 @@
         for (let wx = Math.floor((cam - WALL_BAY / 2) / WALL_BAY) * WALL_BAY + WALL_BAY / 2; wx < cam + W + WALL_BAY; wx += WALL_BAY) {
           const index = Math.round((wx - WALL_BAY / 2) / WALL_BAY);
           const faulty = index % 4 === 2;
-          const flicker = !faulty ? 1 : Math.sin(t * 23 + index) + Math.sin(t * 37) > 1.1 ? .15 : Math.sin(t * 3.1) > .96 ? .35 : 1;
+          const flicker = !faulty ? 1 : .88 + .12 * (.5 + .5 * Math.sin(t * 4.2 + index * 1.8));
           const on = fixtureLight(wx) * flicker;
           if (on <= 0) continue;
           addLight(wx, 38, 64, T('#bfe3ee'), .28 * on);
