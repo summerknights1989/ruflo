@@ -17,6 +17,13 @@
 - **Build 49 scope:** Tune weapon damage/range against Red Laser, align enemy durability to Red hit-count targets, and make the existing dev test room convenient for controlled comparisons. Build 47 gameplay/input behavior and `?ui=classic` remain intact.
 - **Red benchmark:** `D(P) = round(9 + min(15, P) × 0.7)`: 10 damage at PWR 1 and 20 at live PWR 15 (damage/range cap at 15 even though stored PWR can reach 20). Tier 1 HP stays 120, giving the requested 12 / 6 Red hits.
 
+## Planned enemy/combat direction (not yet implemented)
+
+- Treat combat as a **bullet-hell side-scroller**: use the large rooms as arenas for readable, space-filling projectile patterns with intentional dodge lanes. Make the attack pose/VFX communicate each pattern’s shape and direction; keep it fast without making it opaque or unavoidable.
+- Enemy redesign target: distinct calm, alert, attack-windup, strike, and recovery reads. Slimes remain continuously deformable in flight, with curved undersides; robots signal intent through weight, servo posture, and weapon alignment; infected, specials, and bosses push the alien/Lovecraftian identity.
+- **Damage-stakes fairness:** Current hits cost 1 HP and 1 PWR (PWR floors at 1) and grant 1.15 seconds of invulnerability. Keep that core rule for the first bullet-hell redesign, with a visible dodge route for each pattern and no extra hit/power penalty during invulnerability. If playtests show a punishing snowball, first tune pattern speed, overlap, telegraphs, or PWR recovery; do not remove the core penalty without review.
+- **Deferred:** Mob count and spawn density per room are undecided and reserved for a later discussion; do not change them as part of this concept pass. The current roster has 14 named mobs and two Tier 4 Specials. Explore a third Special to reach 15; its design/name are not approved yet.
+
 ## Enemy durability ladder
 
 | Tier | Category | Testable mobs | HP | Red hits at PWR 1 / 15 |
